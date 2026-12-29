@@ -61,20 +61,21 @@ def check_fallback(exe, reference, args):
 
 
 def summary(runs, devices):
-    print("\nDevice          Workload       p50 ms    p95 ms      CPU %    CPU ms/call")
+    print("\nDevice           Workload       p50 ms    p95 ms      CPU %    CPU ms/call")
     for device in devices:
         samples = [r["timings"] for r in runs if r["device"] == device]
         for case in samples[0]:
             values = [median(s[case][key] for s in samples)
                       for key in ("p50_ms", "p95_ms", "cpu_percent", "cpu_ms_per_call")]
-            print(f"{device:15} {case:13} {values[0]:7.2f} {values[1]:9.2f} {values[2]:10.2f} {values[3]:14.2f}")
+            print(f"{device:16} {case:13} {values[0]:7.2f} {values[1]:9.2f} {values[2]:10.2f} {values[3]:14.2f}")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("server_dir", type=Path)
     parser.add_argument("--devices", nargs="+", default=["CPU", "NPU"],
-                        help="CPU, CPU-original, NPU and/or GPU IDs from probe.py --with-gpu")
+                        help="CPU, CPU-original, NPU, NPU-spin-default, NPU-spin-run, NPU-spin-off "
+                             "and/or GPU IDs from probe.py --with-gpu")
     parser.add_argument("--ngram", type=Path, help="e.g. models/ngram/zh.ngram for next words")
     parser.add_argument("--repeat", type=int, default=3, help="0 to check only")
     parser.add_argument("--iterations", type=int, default=320, help="per ranking case, /4 next, /8 composition")
@@ -105,14 +106,17 @@ def main():
             ):
                 raise RuntimeError(f"{device} produced substantially different results")
             report["checks"][device] = result
-        if "NPU" in devices:
+        if any(d == "NPU" or d.startswith("NPU-spin-") for d in devices):
             check_fallback(exe, reference, args)
             report["fallback_verified"] = True
         save()
     for i in range(args.repeat):
-        # Rotate the starting device. Run only one benchmark process at a time.
-        offset = i % len(devices)
-        for device in devices[offset:] + devices[:offset]:
+        # Reverse alternate rotation cycles to cover all six orders for three strategies.
+        cycle, offset = divmod(i, len(devices))
+        order = devices[offset:] + devices[:offset]
+        if cycle % 2:
+            order.reverse()
+        for device in order:
             options = ["--iterations", str(args.iterations), "--paced", str(args.paced)]
             report["runs"].append(run(exe, device, options, args))
             save()

@@ -292,8 +292,12 @@ struct Reranker::OpenVinoEncoder {
     so.SetLogSeverityLevel(3);
     so.SetIntraOpNumThreads(opt.intra_threads);
     so.SetInterOpNumThreads(1);
-    // Keep parallel output heads without busy-waiting while the device is running.
-    so.AddConfigEntry("session.intra_op.allow_spinning", "0");
+    // The device wait happens inside Run. Stopping only after Run still burns
+    // CPU while the encoder is executing. Keep parallel heads, but let workers sleep.
+    if (opt.host_spinning == RerankerOptions::HostSpinning::kOff)
+      so.AddConfigEntry("session.intra_op.allow_spinning", "0");
+    else if (opt.host_spinning == RerankerOptions::HostSpinning::kDuringRun)
+      so.AddConfigEntry("session.force_spinning_stop", "1");
     so.Add(domain);
     session = Ort::Session(env, (dir / L"host.onnx").c_str(), so);
   }

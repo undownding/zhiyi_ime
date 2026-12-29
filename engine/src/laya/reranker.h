@@ -161,6 +161,9 @@ struct RerankerOptions {
   // Empty = CPU. The IME can request "NPU". The benchmark also tests specific OpenVINO GPUs.
   std::string encoder_device;
   bool stop_spinning = true;  // false only for the benchmark's original CPU baseline
+  // Only the benchmark overrides the OpenVINO host session's waiting policy.
+  enum class HostSpinning { kOff, kDuringRun, kRuntimeDefault };
+  HostSpinning host_spinning = HostSpinning::kOff;
 };
 
 // The one graph's files, in order of preference: the one graph with the next-word decoder

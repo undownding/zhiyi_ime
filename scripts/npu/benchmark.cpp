@@ -284,7 +284,8 @@ int wmain(int argc, wchar_t** argv) try {
             return laya::wide_to_utf8(argv[i]);
         };
         if (arg == "--help") {
-            std::cout << "zhiyi-npu-bench [--device CPU|CPU-original|NPU|GPU.0|GPU.1] "
+            std::cout << "zhiyi-npu-bench [--device CPU|CPU-original|NPU|GPU.0|GPU.1|"
+                         "NPU-spin-default|NPU-spin-run|NPU-spin-off] "
                          "[--model-dir DIR] [--ngram FILE] [--iterations N] [--paced N] "
                          "[--check] [--expect-fallback]\n";
             return 0;
@@ -309,7 +310,18 @@ int wmain(int argc, wchar_t** argv) try {
     require(n >= 8 && n <= 100000 && paced >= 0 && paced <= 100000, "invalid iteration count");
     if (device == "CPU-original")
         opt.stop_spinning = false;
-    else if (device != "CPU")
+    else if (device.rfind("NPU-spin-", 0) == 0) {
+        using Spin = laya::RerankerOptions::HostSpinning;
+        opt.encoder_device = "NPU";
+        if (device == "NPU-spin-default")
+            opt.host_spinning = Spin::kRuntimeDefault;
+        else if (device == "NPU-spin-run")
+            opt.host_spinning = Spin::kDuringRun;
+        else if (device == "NPU-spin-off")
+            opt.host_spinning = Spin::kOff;
+        else
+            throw std::runtime_error("expected NPU-spin-default, NPU-spin-run or NPU-spin-off");
+    } else if (device != "CPU")
         opt.encoder_device = device;
     const bool accelerated = !opt.encoder_device.empty() && !fallback;
     require(!fallback || !opt.encoder_device.empty(), "specify a device for a fallback check");
