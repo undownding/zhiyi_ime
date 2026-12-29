@@ -57,7 +57,7 @@
     }
     // Which model the function uses; shown when a plugin can do it. The page handles the choice itself (consent).
     function ownRow(name) {
-      return U.row({ cls: "child uni-own", attrs: ' data-own-row="' + name + '" hidden', title: esc(t("playground.uni.own_model")), desc: " ",
+      return U.row({ cls: "child uni-own", attrs: ' data-own-row="' + name + '" data-paths="plugins.' + name + '" hidden', title: esc(t("playground.uni.own_model")), desc: " ",
         ctl: U.sel("models.own-" + name).replace('data-path="models.own-' + name + '"', 'data-own="' + name + '"') +
           (CONTEXT[name] ? U.sel(CONTEXT[name], "ctx").replace(' aria-haspopup', ' aria-label="' + esc(t("models.context")) + '" aria-haspopup') : "") });
     }

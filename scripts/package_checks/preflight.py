@@ -196,6 +196,11 @@ def check_binary_architectures(
     ]
     if host_diagnostics:
         x64_files.append("zhiyi-ime-host-probe-x64.exe")
+    if os.path.isdir(os.path.join(dist_dir, "chat-ocr")):
+        from install_payload import CHAT_OCR_MODULE, chat_ocr_files
+
+        x64_files.append(CHAT_OCR_MODULE)
+        x64_files.extend(name for name in chat_ocr_files() if name.endswith(".dll"))
     for name in x64_files:
         require_machine(errors, os.path.join(dist_dir, name), dist_dir, MACHINE_X64)
 

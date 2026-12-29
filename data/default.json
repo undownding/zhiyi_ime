@@ -76,7 +76,9 @@
     },
     "privacy": {
         "experience_program": false,
-        "collect_input": false
+        "collect_input": false,
+        "chat_ocr": false,
+        "chat_areas": []
     },
     "profile": {
         "enabled": true,

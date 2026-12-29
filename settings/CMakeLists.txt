@@ -55,6 +55,8 @@ add_executable(cxxime-settings WIN32
     main.cc
     basic_services.cc
     basic_services.h
+    chat_area_picker.cc
+    chat_area_picker.h
     settings_pages.h
     settings_service.cc
     settings_service.h
@@ -128,6 +130,7 @@ target_include_directories(cxxime-settings PRIVATE
 
 target_link_libraries(cxxime-settings PRIVATE
     cxxime-settings-model
+    cxxime-chat-context
     cxxime-engine
     cxxime-ipc
     cxxime-plugin-host
@@ -162,6 +165,20 @@ add_custom_command(TARGET cxxime-settings POST_BUILD
 )
 
 set_target_properties(cxxime-settings PROPERTIES OUTPUT_NAME "zhiyi-settings")
+# Development builds keep Settings and the server in separate directories. In a package
+# both executables share one chat-ocr/ next to them.
+if(TARGET cxxime-chat-ocr AND NOT CXXIME_PRODUCTION_BUILD)
+    set(chat_dir "${CMAKE_CURRENT_BINARY_DIR}")
+    if(CMAKE_CONFIGURATION_TYPES)
+        string(APPEND chat_dir "/$<CONFIG>")
+    endif()
+    add_custom_target(cxxime-settings-chat-ocr
+        COMMAND ${CMAKE_COMMAND} -E copy_directory "$<TARGET_FILE_DIR:cxxime-chat-ocr>" "${chat_dir}/chat-ocr"
+        DEPENDS cxxime-chat-ocr-files
+        VERBATIM
+    )
+    add_dependencies(cxxime-settings cxxime-settings-chat-ocr)
+endif()
 # The graphics card speed test (models_services.cc) loads the model: ONNX Runtime next to the
 # executable, as in the installed folder.
 if(LAYA_ORT_RUNTIME_FILES)

@@ -426,6 +426,7 @@ bool TextService::_ProcessKeyEvent(ITfContext* pic, WPARAM wParam, LPARAM lParam
     const bool may_start_word = !status_key && can_start_text_input(wParam, modifiers, mixed);
     TextBeforeCaret context_read = TextBeforeCaret::kUnavailable;  // what that read found, and its text
     std::wstring context_text;
+    bool chat_box_checked = false;
     auto send_text_before_caret = [&]() {
         if (_composing || !may_start_word) return;
         bool english_words = false;
@@ -438,7 +439,10 @@ bool TextService::_ProcessKeyEvent(ITfContext* pic, WPARAM wParam, LPARAM lParam
         const bool recommends = _chinese_mode || english_words;
         if (_voicePolling || !_ensure_ipc_session()) return;
         if (recommends) {
-            context_read = _send_text_before_caret(pic, nullptr, &context_text);
+            bool asked = false;
+            context_read = _send_text_before_caret(pic, &asked, &context_text);
+            chat_box_checked = _config.chat_ocr && _chinese_mode && !mixed && asked &&
+                               context_read != TextBeforeCaret::kPrivate;
         } else {
             _report_private_box(pic);
         }
@@ -513,7 +517,7 @@ bool TextService::_ProcessKeyEvent(ITfContext* pic, WPARAM wParam, LPARAM lParam
         ++engine_calls;
         response = {};
         return _client.process_key(_sessionId, typed_key.code, modifiers, response, false,
-                                   _candidate_ui_context(), caret, _typedMayBeLogged) &&
+                                   _candidate_ui_context(), caret, _typedMayBeLogged, chat_box_checked) &&
                response.status != cxxime::IPCStatus::ERR_INVALID_SESSION;
     };
     // One new session for a key at most, and everything it needs within one reply timeout: the

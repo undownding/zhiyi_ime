@@ -305,6 +305,7 @@ bool Engine::initialize(std::shared_ptr<const EngineRuntimeState> runtime) {
 }
 
 bool Engine::apply_runtime_state(std::shared_ptr<const EngineRuntimeState> runtime) {
+    chat_context_ = {};
     if (!runtime) {
         return false;
     }
@@ -871,7 +872,17 @@ bool Engine::may_learn() const {
     return may_record() && runtime_ && runtime_->config().candidate_learning;
 }
 
+bool Engine::accepts_chat_context() const {
+    if (!runtime_ || private_input_ || !context_.is_composing() || !chat_ocr_enabled(runtime_->config())) return false;
+    const auto scheme = context_.composition_scheme();
+    if ((scheme != CompositionScheme::kPinyin && scheme != CompositionScheme::kWubi) ||
+        !stage_active(ModelScenario::kRank, false, scheme)) return false;
+    // The text actually in the box always wins. A full context leaves no room for chat.
+    return !more_chars_than(live_laya_history(), static_cast<std::size_t>(runtime_->config().laya.context_chars - 1));
+}
+
 void Engine::set_text_before_caret(const std::string& text) {
+    chat_context_ = {};
     if (private_input_) {  // nothing of a private box is kept
         clear_laya_context();
         return;
@@ -894,6 +905,7 @@ std::string Engine::text_after_caret(int max_chars) const {
 }
 
 void Engine::clear_laya_context() {
+    chat_context_ = {};
     end_table_run(false);  // a new input box
     text_after_caret_.clear();
     laya_history_.clear();
@@ -901,6 +913,7 @@ void Engine::clear_laya_context() {
 }
 
 void Engine::remember_commit(const std::string& text) {
+    chat_context_ = {};
     context_.note_commit(text);  // engine.auto_space: the text is now before the caret
     note_table_commit(text);
     last_commit_phrase_ = phrase_committed_;
@@ -2316,6 +2329,7 @@ void Engine::clear_composition() {
 }
 
 void Engine::reset_composition_state() {
+    chat_context_ = {};
     rank_plugin_ = {};
     compose_plugin_ = {};
     choice_page_ = {};
@@ -3062,6 +3076,9 @@ TranslationResult Engine::translate_composition(const CompositionState& state,
         if (direct_aux_pass_ && runtime_->config().advanced.aux_direct_sentence) options.deadline = deadline;
         options.profile = may_record() && !direct_aux_pass_;  // issue #78
         if (is_page) options.context_read = &context_read_;
+        if (is_page && builtin_rank && !private_input_ && chat_context_ && chat_ocr_enabled(runtime_->config())) {
+            options.chat_prefix = chat_context_();
+        }
         options.second_scores =
             choice_for_page(state, result, typed.text, model_pinyin(request.input, result, ModelReading::kSyllables));
         // Shuangpin, the full-pinyin bridge: what the stages add learns by its syllables (below).

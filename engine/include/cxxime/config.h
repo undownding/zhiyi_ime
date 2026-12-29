@@ -3,6 +3,7 @@
 #ifndef CXXIME_CONFIG_H_
 #define CXXIME_CONFIG_H_
 
+#include <array>
 #include <map>
 #include <memory>
 #include <string>
@@ -145,6 +146,18 @@ struct Config {
     // privacy.collect_input (needs the first) also logs usage statistics and the input itself.
     bool experience_program = false;
     bool collect_input = false;
+    // Issue #130: local consent. Each rectangle is relative to the visible window frame,
+    // in ten-thousandths, and applies only to that executable and top-level window class.
+    struct ChatArea {
+        std::string path, window_class;
+        std::array<int, 4> rect{};  // left, top, right, bottom
+        bool operator==(const ChatArea& o) const {
+            return path == o.path && window_class == o.window_class && rect == o.rect;
+        }
+    };
+    static constexpr std::size_t kMaxChatAreas = 16;
+    bool chat_ocr = false;
+    std::vector<ChatArea> chat_areas;
     // update.notify: the settings program checks GitHub for a new version when it opens and
     // offers to install it (settings/update_page; the Update page can always check by hand).
     bool update_notify = true;

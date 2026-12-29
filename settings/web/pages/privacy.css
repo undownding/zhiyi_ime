@@ -1,1 +1,6 @@
-/* The privacy page: nothing of its own beyond the shared styles (../style.css; the red button is .btn.danger). */
+/* App paths can be longer than the page, with no spaces. */
+.chat-area .row-title, .chat-area .row-desc { overflow-wrap: anywhere; }
+.chat-hint { padding: 0 16px 14px; }
+[data-chat-areas]:not(:empty) + .row::before {
+  content: ""; position: absolute; top: 0; left: 16px; right: 16px; height: 1px; background: var(--divider);
+}

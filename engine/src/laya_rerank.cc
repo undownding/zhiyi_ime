@@ -34,10 +34,12 @@
 #include <cxxime/script_convert.h>
 #include <cxxime/segmentor.h>
 #include <cxxime/steady_text.h>
+#include <cxxime/model_provider.h>
 #include <cxxime/translation_result.h>
 
 #include "laya/continuation_cache.h"
 #include "laya/decoder_composer.h"
+#include "laya/input_cache.h"
 #include "laya/model_sentences.h"
 #include "laya/next_words.h"
 #include "laya/ngram.h"
@@ -299,6 +301,8 @@ std::shared_ptr<laya::Reranker> get_model(const Config& config) {
         s.ngram.reset();
         s.next.reset();
         s.composer.reset();
+        s.stats.model_ready = false;
+        s.stats.model_failed = false;
         s.stats.ngram_ready = false;
         s.failed = false;
         s.cache_scores.clear();
@@ -1647,7 +1651,8 @@ bool LayaRerank::apply(const Config& config, const std::string& context, const s
     const double ngram_weight = hant ? lc.ngram_weight_hant : lc.ngram_weight;
     std::shared_ptr<const laya::Ngram> ngram;
     if (options.slots && ngram_weight > 0) ngram = ngram_for(config);
-    if (!has_context(context) && !(ngram && lc.ngram_without_context)) return false;
+    const bool chat = !options.chat_prefix.empty() && score_words && chat_ocr_enabled(config);
+    if (!chat && !has_context(context) && !(ngram && lc.ngram_without_context)) return false;
 
     // The candidates the model compares: those covering the whole input among the first
     // laya_candidate_count() (2 * page_size by default; the engine fetches that many for the
@@ -1763,11 +1768,16 @@ bool LayaRerank::apply(const Config& config, const std::string& context, const s
     const bool reads_pinyin = options.slots && options.one_reading;
     const std::string pinyin = reads_pinyin ? pinyin_for_model(model_pinyin.empty() ? input : model_pinyin)
                                             : std::string();
-    const std::string ctx = text_for_model(context, lc.context_chars, &State::words_start);
+    // Always retain the draft and converted segments at the end. Don't put the OCR prefix
+    // into the shared steady-text window, the score cache or any externally visible context.
+    const std::string draft = text_for_model(context, lc.context_chars, &State::words_start);
+    std::string combined;
+    if (chat) combined = last_characters(options.chat_prefix + draft, lc.context_chars);
+    const std::string& ctx = chat ? combined : draft;
     std::vector<std::string> texts;
     // Issue #62 zhuyin: a candidate off the first tone Space typed (filter_zhuyin_tones).
     const double tone_penalty = config.zhuyin_space_tone_penalty;
-    std::string key = ctx + '\x1f' + pinyin + '\x1f' + std::to_string(lc.rank_prior_weight) + '\x1f' +
+    std::string key = draft + '\x1f' + pinyin + '\x1f' + std::to_string(lc.rank_prior_weight) + '\x1f' +
                       (sentences ? std::to_string(lc.sentence_score_weight) : std::string()) + '' +
                       (ngram ? std::to_string(ngram_weight) : std::string());
     // One kind only: its own cache entries (the default key stays as it always was).
@@ -1807,7 +1817,7 @@ bool LayaRerank::apply(const Config& config, const std::string& context, const s
             std::lock_guard<std::mutex> lk(s.mu);
             capture = s.capture;
         }
-        if (capture && !capture(ctx, input, texts)) return false;
+        if (capture && !capture(draft, input, texts)) return false;
     }
     auto model = get_model(config);
     if (!model) return false;
@@ -1815,13 +1825,14 @@ bool LayaRerank::apply(const Config& config, const std::string& context, const s
     {
         std::lock_guard<std::mutex> lk(s.mu);
         ++s.stats.calls;
-        auto scored = s.cache_scores.find(key);
+        auto scored = chat ? s.cache_scores.end() : s.cache_scores.find(key);
         if (scored != s.cache_scores.end()) raw = scored->second;
     }
     double model_ms = -1.0;  // the model ran (not the cache): its time, for the Profile page (issue #78)
     if (raw.empty()) {
         try {
             auto t0 = std::chrono::steady_clock::now();
+            const laya::InputCacheScope cache(chat);
             // The typed pinyin as slots (a unified model): the leading candidate's reading,
             // as typed (with fuzzy pinyin: the first candidate read as typed). Wubi candidates
             // (options.slots off) go without.
@@ -1864,15 +1875,17 @@ bool LayaRerank::apply(const Config& config, const std::string& context, const s
             model_ms = ms;
             std::lock_guard<std::mutex> lk(s.mu);
             s.stats.last_ms = ms;
-            if (s.cache_scores.size() > 4096) s.cache_scores.clear();
-            s.cache_scores[key] = mixed;
+            if (!chat) {
+                if (s.cache_scores.size() > 4096) s.cache_scores.clear();
+                s.cache_scores[key] = mixed;
+            }
             raw = std::move(mixed);
         } catch (const std::exception& e) {
-            laya_log(L"inference failed: " + laya::utf8_to_wide(e.what()));
+            if (!chat) laya_log(L"inference failed: " + laya::utf8_to_wide(e.what()));
             return false;
         }
     }
-    if (options.context_read) *options.context_read = ctx;
+    if (options.context_read) *options.context_read = draft;
     // 高级选词, before the penalties: those are rules, not a model's opinion.
     if (options.second_scores && lead.origin != CandidateOrigin::kComposed && !sentences) {
         raw = averaged(raw, options.second_scores(texts), config.uni.choice.weight);

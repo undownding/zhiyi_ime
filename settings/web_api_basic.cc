@@ -8,7 +8,7 @@
 //   engine.fuzzy_presets ([{name, groups}], the whole list; view.fuzzyRegions are the built-in
 //   ones), voice.key_mode,
 //   shortcuts.page_up / page_down, advanced.u_mode / v_mode, privacy.experience_program /
-//   collect_input, profile.enabled, diagnostics.trace_mode (a switch), update.notify, punctuation.keys (Simplified's table), punctuation.en.keys
+//   collect_input / chat_ocr, profile.enabled, diagnostics.trace_mode (a switch), update.notify, punctuation.keys (Simplified's table), punctuation.en.keys
 //   (English's), punctuation.zh_hant.keys and punctuation.zh_hant.preset (Traditional's table and
 //   which of its two presets it is on, "corner" | "curly" | "custom"; setting a preset applies it;
 //   only when Traditional's data is installed),
@@ -60,6 +60,7 @@
 #include <windows.h>
 
 #include <cxxime/punctuation.h>
+#include <cxxime/model_provider.h>
 
 #include "basic_services.h"
 #include "basic_view_model.h"
@@ -164,6 +165,8 @@ struct Basic : std::enable_shared_from_this<Basic> {
     std::optional<PunctMapping> punct_defaults;
     // Traditional's data is installed (read once): its punctuation table is shown.
     bool hant = false;
+    bool picking_chat = false;
+    bool checking_npu = false;
 
     // Update (the Win32 page's update_busy_ / have_update_ / update_status_ ...).
     enum class Busy { kNone, kChecking, kDownloading };
@@ -478,6 +481,11 @@ void register_basic_handlers(WebApi& api) {
         }
         view["fuzzyRegions"] = std::move(regions);
         view["fuzzyPresetMax"] = kMaxFuzzyPresets;  // engine.fuzzy_presets
+        auto& areas = view["chatAreas"] = nlohmann::json::array();
+        view["chatEligible"] = chat_ocr_enabled(self->draft());
+        for (const auto& area : self->draft().chat_areas) {
+            areas.push_back({{"path", area.path}, {"class", area.window_class}, {"rect", area.rect}});
+        }
         view["update"] = self->update_json();
         if (!self->start_page.empty()) view["startPage"] = self->start_page;
     });
@@ -680,6 +688,54 @@ void register_basic_handlers(WebApi& api) {
     api.on("advanced.openAuxFolder", open_folder(BasicServices::Folder::kAuxCode));
 
     // ---- privacy
+    // Only the native picker can add a program. No path or rectangle is accepted from the web page.
+    api.on("privacy.addChatArea", [self](const nlohmann::json&, const WebBridge::Reply& reply) {
+        if (self->host().test_mode()) return reply.ok({{"testMode", true}});
+        if (self->picking_chat || self->api->saving()) return reply.fail("busy");
+        self->picking_chat = true;
+        std::weak_ptr<Basic> weak = self;
+        self->host().post_to_window([weak, reply] {
+            auto me = weak.lock();
+            if (!me) return;
+            auto areas = me->draft().chat_areas;
+            const auto picked = me->services->choose_chat_area(me->host().native_window(), areas);
+            me->picking_chat = false;
+            if (picked == BasicServices::ChatPick::kCancelled) return reply.ok();
+            if (picked == BasicServices::ChatPick::kFull) return reply.fail("full", me->host().text("privacy.chat_full"));
+            if (picked != BasicServices::ChatPick::kPicked)
+                return reply.fail("invalid", me->host().text("privacy.chat_invalid"));
+            if (me->api->saving()) return reply.fail("busy");
+            me->draft().chat_areas = std::move(areas);
+            reply.ok({{"view", me->api->view()}});
+        });
+    });
+    api.on("privacy.removeChatArea", [self](const nlohmann::json& args, const WebBridge::Reply& reply) {
+        if (self->picking_chat || self->api->saving()) return reply.fail("busy");
+        auto& areas = self->draft().chat_areas;
+        if (!args.contains("index") || !args["index"].is_number_integer() || args["index"] < 0 ||
+            args["index"] >= areas.size()) return reply.fail("bad_request");
+        areas.erase(areas.begin() + args["index"].get<int>());
+        reply.ok({{"view", self->api->view()}});
+    });
+    api.on("privacy.checkChatNpu", [self](const nlohmann::json&, const WebBridge::Reply& reply) {
+        if (self->host().test_mode()) return reply.ok({{"status", "test"}});
+        if (self->checking_npu) return reply.fail("busy");
+        self->checking_npu = true;
+        std::weak_ptr<Basic> weak = self;
+        WebApiHost* window = &self->host();
+        self->services->run_worker([weak, window, services = self->services, reply] {
+            const auto result = services->check_chat_npu();
+            if (weak.expired()) return;
+            window->post_to_window([weak, result, reply] {
+                if (auto me = weak.lock()) {
+                    me->checking_npu = false;
+                    const char* status = result == BasicServices::ChatNpu::kReady ? "ready" :
+                                         result == BasicServices::ChatNpu::kMissing ? "missing" : "unavailable";
+                    reply.ok({{"status", status}});
+                }
+            });
+        });
+    });
     api.on("privacy.openLogs", open_folder(BasicServices::Folder::kLogs));
     api.on("privacy.deleteLogs", [self](const nlohmann::json&, const WebBridge::Reply& reply) {
         if (!self->services->delete_logs()) return reply.fail("failed", self->host().text("privacy.delete_failed"));

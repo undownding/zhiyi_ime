@@ -24,7 +24,9 @@ public:
     // F4: also gets what the request carries after the struct (SET_CONTEXT's head, validated by
     // context_head_of; empty otherwise). `tail` points into the read buffer and is valid only during
     // the call: copy it before handing it to anything asynchronous.
-    using RequestHandlerEx = std::function<IPCResponse(const IPCRequest&, std::string_view tail)>;
+    // The peer PID comes from the pipe, never from a field supplied by the client. Zero
+    // unless this connection opened the session for which it requests local chat context.
+    using RequestHandlerEx = std::function<IPCResponse(const IPCRequest&, std::string_view tail, uint32_t peer_pid)>;
     using DisconnectHandler = std::function<void(uint32_t)>;
 
     IpcServer() = default;

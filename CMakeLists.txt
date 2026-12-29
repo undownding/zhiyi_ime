@@ -73,6 +73,10 @@ if(NOT CXXIME_PRODUCTION_BUILD)
     add_compile_definitions(CXXIME_DATA_DIR="${CMAKE_SOURCE_DIR}/data/")
 endif()
 
+if(CXXIME_BUILD_TESTS)
+    enable_testing()
+endif()
+
 add_subdirectory(third_party/sqlite3)
 add_subdirectory(third_party/nlohmann)
 add_subdirectory(third_party/darts-clone)
@@ -100,10 +104,6 @@ add_custom_target(cxxime-platform-modules
 )
 if(TARGET cxxime-ime-host-probe)
     add_dependencies(cxxime-platform-modules cxxime-ime-host-probe)
-endif()
-
-if(CXXIME_BUILD_TESTS)
-    enable_testing()
 endif()
 
 # The release dictionary pipeline always needs topn_builder. Benchmark tools

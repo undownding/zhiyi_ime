@@ -38,9 +38,9 @@ jobs:
           python-version: "3.13"
 
       # ONNX Runtime + DirectML and the WebView2 SDK (zhiyi-settings), at scripts/deps.lock.json's hashes.
-      - name: Fetch ONNX Runtime and the WebView2 SDK
+      - name: Fetch ONNX Runtime, chat OCR and the WebView2 SDK
         shell: pwsh
-        run: python scripts/fetch_deps.py --group runtime --group webview2
+        run: python scripts/fetch_deps.py --group runtime --group webview2 --group chat-ocr
 
       - name: Build x64
         shell: pwsh
@@ -141,7 +141,7 @@ jobs:
             "{0,-32} {1,10}  {2}" -f $f.Name, $f.Length, (Get-FileHash $f.FullName).Hash
           }
           foreach ($need in 'zhiyi_tsf_x64.dll', 'zhiyi_tsf_x86.dll', 'zhiyi_ime_x64.ime', 'zhiyi_ime_x86.ime',
-                            'zhiyi-server.exe', 'zhiyi-settings.exe') {
+                            'zhiyi-server.exe', 'zhiyi-settings.exe', 'zhiyi-chat-ocr.dll') {
             if (-not (Test-Path "binaries/$need")) { throw "missing $need" }
           }
 

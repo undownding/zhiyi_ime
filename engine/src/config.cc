@@ -454,6 +454,22 @@ static void apply_context_section(Config& config, nlohmann::json& j) {
     normalize_context(config);
 }
 
+// Never expand an invalid or missing selection to the entire window.
+static bool read_chat_area(const nlohmann::json& j, Config::ChatArea& area) {
+    if (!j.is_object() || !j.contains("rect") || !j["rect"].is_array() || j["rect"].size() != 4) return false;
+    load_string(j, "path", area.path);
+    load_string(j, "class", area.window_class);
+    if (area.path.size() > 2048 || area.path.find('\0') != std::string::npos ||
+        !utf8_fs_path(area.path).is_absolute() || area.window_class.empty() || area.window_class.size() > 1024 ||
+        area.window_class.find('\0') != std::string::npos) return false;
+    for (std::size_t i = 0; i < 4; ++i) {
+        const auto& edge = j["rect"][i];
+        if (!edge.is_number_integer() || edge < 0 || edge > 10000) return false;
+        area.rect[i] = edge.get<int>();
+    }
+    return area.rect[0] < area.rect[2] && area.rect[1] < area.rect[3];
+}
+
 static void apply_config_json(Config& config, nlohmann::json& j) {
     if (j.contains("engine") && j["engine"].is_object()) {
         auto& e = j["engine"];
@@ -856,6 +872,17 @@ static void apply_config_json(Config& config, nlohmann::json& j) {
     if (j.contains("privacy") && j["privacy"].is_object()) {
         load_bool(j["privacy"], "experience_program", config.experience_program);
         load_bool(j["privacy"], "collect_input", config.collect_input);
+        load_bool(j["privacy"], "chat_ocr", config.chat_ocr);
+        if (j["privacy"].contains("chat_areas")) {
+            config.chat_areas.clear();
+            const auto& areas = j["privacy"]["chat_areas"];
+            if (areas.is_array() && areas.size() <= Config::kMaxChatAreas) {
+                for (const auto& item : areas) {
+                    Config::ChatArea area;
+                    if (read_chat_area(item, area)) config.chat_areas.push_back(std::move(area));
+                }
+            }
+        }
     }
     if (!config.experience_program) config.collect_input = false;  // needs the first tier
     if (j.contains("profile") && j["profile"].is_object()) {
@@ -1732,12 +1759,19 @@ static nlohmann::json build_config_json(const Config& config, bool include_diagn
 
 std::string Config::to_user_json() const {
     nlohmann::json j = build_config_json(*this, false);
+    // Settings and server only. The TSF runtime snapshot has no need for the app paths.
+    j["privacy"]["chat_ocr"] = chat_ocr;
+    auto& areas = j["privacy"]["chat_areas"] = nlohmann::json::array();
+    for (const auto& area : chat_areas) {
+        areas.push_back({{"path", area.path}, {"class", area.window_class}, {"rect", area.rect}});
+    }
     j["diagnostics"]["trace_mode"] = diagnostic_trace_mode_name(diagnostics.trace_mode);
     return j.dump(4);
 }
 
 std::string Config::to_runtime_json() const {
     nlohmann::json j = build_config_json(*this, true);
+    j["privacy"]["chat_ocr"] = chat_ocr && !chat_areas.empty();
     if (skin_applied) j["skin_applied"] = true;
     if (skin_glass) j["skin_glass"] = true;
     j["resolved_color_schemes"] = nlohmann::json::object();

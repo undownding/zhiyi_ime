@@ -138,6 +138,7 @@ else()
 endif()
 
 set_target_properties(cxxime-server PROPERTIES OUTPUT_NAME "zhiyi-server")
+add_subdirectory(chat_ocr)
 cxxime_add_version_resource(
     cxxime-server
     "知意输入法 后台服务"

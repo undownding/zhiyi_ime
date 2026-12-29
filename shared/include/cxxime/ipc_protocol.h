@@ -538,6 +538,9 @@ constexpr uint32_t kCaretTextBeforeOnly = 1u << 1;
 // may hold the code typed there. Without it (a private box, one that could not be asked, an older client)
 // the server logs the times only.
 constexpr uint32_t kKeyTypedMayBeLogged = 1u << 0;
+// Issue #130. Only the first key of an ordinary Chinese composition after a successful,
+// non-private input-scope check. Independent of diagnostics. Absent for old clients and replay.
+constexpr uint32_t kKeyChatBoxChecked = 1u << 1;
 
 // The characters on either side of the caret (UTF-16 units, or a whole code point taken from the
 // text before the caret; while composing, on either side of the composition). 0: the start or the

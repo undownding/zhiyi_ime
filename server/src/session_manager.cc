@@ -2,6 +2,7 @@
 
 #include "session_manager.h"
 
+#include "chat_ocr/worker.h"
 #include "continuation_worker.h"
 #include "model_providers.h"
 #include "next_words_scored.h"
@@ -2650,6 +2651,10 @@ bool SessionManager::apply_config(const std::shared_ptr<const cxxime::Config>& c
     // when none needs it, loaded again (in the background) when one does. Before the sessions get the
     // new settings, so none of them asks for a model that is about to go.
     cxxime::LayaRerank::instance().configure(*config);
+    {
+        std::lock_guard<std::mutex> lock(continuation_mutex_);
+        if (chat_ocr_) chat_ocr_->configure(*config);
+    }
     // The plugins the settings choose: answers cached for another one are not shown any more.
     if (plugin_ranking_) plugin_ranking_->follow(config->plugins);
     if (plugin_composing_) plugin_composing_->follow(config->plugins);
@@ -3274,6 +3279,7 @@ bool SessionManager::set_context(uint32_t id, const std::string& text, uint32_t 
     }
     if (flags != 0) entry->context_reported = true;
     entry->engine->set_private_input(entry->private_input);
+    entry->engine->set_chat_context({});
     if (flags & cxxime::kContextTextRead) {
         entry->engine->set_text_before_caret(text);
     } else if (flags & cxxime::kContextNewInputBox) {
@@ -3654,7 +3660,7 @@ ProcessKeyResult SessionManager::process_key(uint32_t id, const cxxime::KeyEvent
                                              const cxxime::CaretText& caret,
                                              bool expand_supported,
                                              bool page_shown,
-                                             bool typed_may_be_logged) {
+                                             bool typed_may_be_logged, uint32_t chat_peer_pid) {
     MemoryWorker::instance().key_pressed();
     // Two-phase lock: lookup session and copy shared_ptr, then lock session
     std::shared_ptr<SessionEntry> entry;
@@ -4088,6 +4094,16 @@ ProcessKeyResult SessionManager::process_key(uint32_t id, const cxxime::KeyEvent
         (show_typed ? engine.last_trace() : engine.last_trace().without_typed()).log_unchecked();
     }
 
+    // Start only after the first key was accepted for a Chinese composition. The foreground
+    // thread never waits for capture, the NPU or a model load. The source belongs to this word.
+    if (!engine.context().is_composing()) {
+        engine.set_chat_context({});
+    } else if (!was_composing && chat_peer_pid && s.may_use_model() &&
+               (s.client_capabilities & cxxime::kClientCapabilityCandidateRefresh) && engine.accepts_chat_context() &&
+               cxxime::LayaRerank::instance().stats().model_ready) {
+        std::lock_guard<std::mutex> worker_lock(continuation_mutex_);
+        if (chat_ocr_) engine.set_chat_context(chat_ocr_->begin(id, chat_peer_pid));
+    }
     schedule_continuation(id, s);
     s.plugin_refreshes = 0;
     schedule_plugin_rank(id, s);
@@ -4433,6 +4449,9 @@ void SessionManager::start_background_continuation(RefreshNotifier notifier) {
     std::lock_guard<std::mutex> lock(continuation_mutex_);
     if (continuation_worker_) return;
     refresh_notifier_ = std::move(notifier);
+    chat_ocr_ = std::make_unique<cxxime::chat::Worker>(
+        [this](uint32_t id, const std::weak_ptr<void>& word) { continuation_done(id, {}, &word); });
+    if (auto runtime = shared_.snapshot().runtime) chat_ocr_->configure(runtime->config());
     continuation_worker_ = std::make_unique<ContinuationWorker>(
         [](const cxxime::ContinuationWork& work, const cxxime::EngineRuntimeState& runtime,
            const ContinuationWorker::Stale& stale, bool profile) {
@@ -4525,6 +4544,7 @@ void SessionManager::set_next_words_ask_source(
 
 void SessionManager::stop_background_continuation() {
     std::unique_ptr<ContinuationWorker> worker;
+    std::unique_ptr<cxxime::chat::Worker> chat;
     std::unique_ptr<NextWordsWorker> next_worker;
     std::unique_ptr<cxxime::plugin::RankWorker> plugin_worker;
     std::unique_ptr<cxxime::plugin::RankWorker> plugin_compose_worker;
@@ -4533,12 +4553,14 @@ void SessionManager::stop_background_continuation() {
     {
         std::lock_guard<std::mutex> lock(continuation_mutex_);
         worker = std::move(continuation_worker_);
+        chat = std::move(chat_ocr_);
         next_worker = std::move(next_words_worker_);
         plugin_worker = std::move(plugin_worker_);
         plugin_compose_worker = std::move(plugin_compose_worker_);
         choice_worker = std::move(choice_worker_);
         read_ahead_worker = std::move(read_ahead_worker_);
     }
+    if (chat) chat->stop();
     if (plugin_worker) plugin_worker->stop();
     if (plugin_compose_worker) plugin_compose_worker->stop();
     if (choice_worker) choice_worker->stop();
@@ -4622,7 +4644,7 @@ bool SessionManager::schedule_plugin_rank(uint32_t id, SessionEntry& entry, bool
     return submitted;
 }
 
-void SessionManager::continuation_done(uint32_t id, const std::string& key) {
+void SessionManager::continuation_done(uint32_t id, const std::string& key, const std::weak_ptr<void>* chat) {
     auto entry = lookup_session(id);
     if (!entry) return;
     RefreshNotifier notifier;
@@ -4635,8 +4657,13 @@ void SessionManager::continuation_done(uint32_t id, const std::string& key) {
     if (!notify) return;
     {
         std::lock_guard<std::mutex> lock(entry->mutex);
-        if (entry->closing || entry->engine->continuation_key() != key) return;
-        entry->continuation_ready = key;
+        if (entry->closing) return;
+        // Unlike continuation scores, the chat prefix is for the entire word. More letters
+        // may already have arrived. Check its identity under the same lock as commit/cancel.
+        if (chat && (chat->expired() || !entry->may_use_model())) return;
+        auto current = entry->engine->continuation_key();
+        if (current.empty() || (!chat && current != key)) return;
+        entry->continuation_ready = std::move(current);
     }
     notify();
 }

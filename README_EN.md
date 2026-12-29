@@ -31,6 +31,8 @@ Linked pages whose name does not end in `.en.md` are in Chinese.
 - **Suggestions from context**: a small model on your computer reads the text before the caret, puts the best
   candidate first and marks it with a blue-purple star (权利 / 权力 / 全力). It also composes long sentences by
   context and, after each word, lists the words likely to come next ([next words](docs/next-words.md)). It runs on the CPU, offline.
+- **Chat context** is off by default. [Select a chat area](docs/privacy.en.md#chat-context) to let Intel NPU OCR read recent
+  messages for the local word ranking model, even when the input box is empty.
 - **Self-learning**: words you pick move up; Backspace right after a commit undoes what was learned.
 
 **Languages and input methods**

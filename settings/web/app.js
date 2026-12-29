@@ -461,6 +461,13 @@
       return B.call("config.set", { path: "engine.emoji_candidates", value: !flip });
     }).then(function (r) {
       check("config.set back is not dirty", r.view.dirtyAny === false);
+      check("chat OCR is opt-in", r.view.values["privacy.chat_ocr"] === false && r.view.chatAreas.length === 0);
+      return expect(B.call("config.set", { path: "privacy.chat_areas", value: [] }), "unknown_path");
+    }).then(function (pass) {
+      check("the page cannot grant access by path", pass);
+      return expect(B.call("privacy.removeChatArea", { index: -1 }), "bad_request");
+    }).then(function (pass) {
+      check("invalid chat selection refused", pass);
       return expect(B.call("config.set", { path: "no.such.key", value: 1 }), "unknown_path");
     }).then(function (pass) {
       check("unknown path refused", pass);

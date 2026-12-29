@@ -879,12 +879,22 @@ bool export_path_overwrites_user_data(const std::wstring& path) {
                        });
 }
 
+// A chat window is selected on this device. Never export its path or restore capture
+// consent, even for a legacy client explicitly requesting config/device.json.
+void drop_chat_permissions(nlohmann::json& device) {
+    auto privacy = device.find("privacy");
+    if (privacy == device.end() || !privacy->is_object()) return;
+    privacy->erase("chat_ocr");
+    privacy->erase("chat_areas");
+}
+
 // Takes the privacy choices out of `config`. They are consent given on this computer
 // (docs/privacy.md); they do not move to another one with the portable settings.
 nlohmann::json take_privacy_settings(nlohmann::json* config) {
     nlohmann::json device = nlohmann::json::object();
     if (config->contains("privacy")) {
         device["privacy"] = (*config)["privacy"];
+        drop_chat_permissions(device);
         config->erase("privacy");
     }
     return device;
@@ -1033,6 +1043,7 @@ bool make_config_patch(const cxxime::UserBackupArchive& archive, std::uint32_t c
             if (!imported_device.is_object()) {
                 return false;
             }
+            drop_chat_permissions(imported_device);
             // Backups of 1.9.2 and before have the diagnostics settings here.
             for (const char* section : {"diagnostics", "privacy"}) {
                 if (imported_device.contains(section)) imported[section] = imported_device[section];

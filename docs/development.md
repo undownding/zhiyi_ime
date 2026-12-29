@@ -24,6 +24,7 @@ build_laya.bat
 
 - `fetch_deps.py` 按 `scripts\deps.lock.json` 下载依赖并核对 SHA-256：ONNX Runtime、WebView2 SDK、推荐模型、n-gram、语言包等。
   只要能编译，用 `--group runtime --group webview2` 就够。
+  要编译 Intel NPU 聊天识别组件，配置 CMake 前再取 `--group chat-ocr`。不指定分组会一起下载。
 - `build_laya.bat` 用 Ninja 做 Release 构建，产物在 `build\`。
 - `build.bat` 用 Visual Studio 生成器，`build.bat debug` 是 Debug 构建，产物在各目录的 `Debug\` 或 `Release\` 里。
 - 生成运行时词典见 [scripts/README.md](../scripts/README.md)，词典数据见 [data/README.md](../data/README.md)。
@@ -72,6 +73,7 @@ Get-Process | ForEach-Object { $_.Modules } | Where-Object ModuleName -like 'zhi
 
 **上文从哪里来。** 开始输入时，TSF 模块读取输入框里光标前的文字，经 `SET_CONTEXT` 发给服务端。程序不让读时，改用刚才上屏的文字。
 密码框和标为私密的输入框不读取。详见 [隐私说明](privacy.md)。
+打开[聊天上下文](#聊天上下文与-intel-npu)后，内置选词还可读取授权选区中的消息。含 OCR 文字的推理跳过下述共享缓存。
 
 **为什么打字不会等模型：**
 
@@ -84,6 +86,41 @@ Get-Process | ForEach-Object { $_.Modules } | Where-Object ModuleName -like 'zhi
 
 语音识别和离线翻译用另外的模型，由用户在设置里下载，见 [语音输入](voice-input.md) 和 [学习模式](learning-mode.md)。
 也可以用插件换掉内置的模型，见 [模型插件](model-plugins.md)。
+
+## 聊天上下文与 Intel NPU
+
+见 [#130](https://github.com/dd1000001000/zhiyi_ime/issues/130) 和[使用说明](settings-guide.md#聊天上下文)。默认关闭。用户在“隐私”页框选消息区域，同一程序路径和顶层窗口类共用一个选区。`privacy.chat_areas` 中每项的 `rect` 是左、上、右、下边界，按 DWM 可见窗口的万分比存储。
+
+- `server/chat_ocr/worker.cc` 在获准后才加载独立的 x64 DLL。它只保留最新的待处理任务。每个词的首键先出通常的候选，后台在 800 毫秒内取一次当前窗口的图像并识别，超时就放弃。提交、取消、切换输入框和撤销授权都会使结果失效。即使一直停在输入状态，后台也会在首键后 10 秒清掉识别文字。
+- `capture.cc` 使用 Windows Graphics Capture 的 [CreateForWindow](https://learn.microsoft.com/en-us/windows/win32/api/windows.graphics.capture.interop/nf-windows-graphics-capture-interop-igraphicscaptureiteminterop-createforwindow)（Windows 10 1903 起），通过 Direct3D 11 在显存中裁剪。只映射选区。每次关闭帧和会话，保留图形设备。没有桌面截屏的备用路径。
+- `npu.cc` 用 [OpenVINO 的 NPU 设备](https://docs.openvino.ai/2026/openvino-workflow/running-inference/inference-devices-and-modes/npu-device.html)和 Intel 驱动编译 PP-OCRv4 的两个静态网络。检测输入为 960 × 640，逐行识别输入为 480 × 48。设备不支持时跳过，不改用 CPU 或 GPU 做 OCR。预处理、CTC 解码和文字过滤在 CPU 上完成。
+- `text.cc` 优先保留底部 10 行中最近的 5 条消息，尝试排除时间、昵称和居中提示。仅在左右两侧都有消息时按左边为对方、右边为自己加标签。角色和过滤都可能出错。
+- 识别文字只作为 `LayaApplyOptions::chat_prefix` 传给内置选词，光标前文字和已选片段优先。普通上文、插件接口、组句、联想、统计、学习和记忆都不接收识别文字。含 OCR 的请求绕过共享的分词、KV 和打分缓存。
+
+使用开发构建（`CXXIME_PRODUCTION_BUILD=OFF`、`CXXIME_BUILD_TESTS=ON`），取好 `runtime`、`webview2`、`model`、`chat-ocr` 四组依赖并生成拼音词典。硬件测试需 Intel NPU 及可用驱动。以下命令按 Ninja 构建目录编写，Visual Studio 构建把最后两行的 `build\server` 改成 `build\server\Release`。
+
+```powershell
+cmake --build build --config Release --target cxxime-chat-tests
+ctest --test-dir build -C Release -R '^chat-ocr$' --output-on-failure
+cmake --build build --config Release --target cxxime-chat-session
+build\server\cxxime-chat-eval.exe data\pinyin.dict.bin
+python server\chat_ocr\tests\session.py build\server
+```
+
+前两行不需要 NPU。评测程序用 50 组虚构对话分别比较无上文、仅本人、双方、浅色 OCR、深色 OCR 的首选命中数，另列出双方都没说过目标词的样本。两套图片都在内存中绘制，结果只反映这些样本。
+
+最后一行会临时启动独立的测试服务、数据目录和合成聊天窗口。测试期间让该窗口保持前台。它通过真实输入和界面管道验证首键、异步刷新、停顿超时、私密输入、原生密码框、取消及下一词，提交后检查隔离日志，退出时清理测试数据。测试过程中不安装输入法。
+
+### 首选命中数示例
+
+在 Core Ultra 7 265K 的 Intel AI Boost 上，使用 32.0.100.4778 驱动、OpenVINO 2026.4.1 和内置选词模型 `zhiyi_feather_1222` 测得。每组输入相同的拼音，比较首选与预设目标词是否一致。前三列直接用文字，后两列从合成聊天图片识别双方对话。
+
+| 样本 | 无上文 | 仅本人 | 双方 | 浅色 OCR | 深色 OCR |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 全部 50 组 | 25 | 41 | 46 | 46 | 46 |
+| 对话中没出现目标词的 21 组 | 10 | 18 | 19 | 19 | 19 |
+
+100 张 700 × 320 的图片中，97 张的过滤结果与预设对话完全一致。预热后单张 OCR 的中位耗时为 41 毫秒，95 分位为 45 毫秒，未计入取帧和候选排序。样本见 [evaluate.cc](../server/chat_ocr/tests/evaluate.cc)，绘制方式见 [drawing.h](../server/chat_ocr/tests/drawing.h)。实际软件的窗口布局、字号和消息内容都会影响结果。
 
 ## 源码约定
 

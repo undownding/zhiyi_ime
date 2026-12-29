@@ -36,4 +36,8 @@ Changes made to CxxIME (2026-10):
 - Fixed an out-of-bounds read in SpellingsIndex::load and the node count written by
   SpellingsIndex::create_test_trie.
 
+Changes made in 2026-12:
+- Optional Intel NPU OCR of a user-selected region in a chat window for local word ranking
+  (server/chat_ocr, settings/chat_area_picker.cc, engine/src/laya_rerank.cc).
+
 "CxxIME" is used here only to identify the original work.

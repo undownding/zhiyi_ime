@@ -41,7 +41,8 @@ from pathlib import Path
 
 import toolchain_info
 from dictionary_bundle_layout import HANT_NGRAM, HANT_NGRAM_SOURCE, PINYIN_SPELLING_FILES
-from install_payload import AUX_CODE_PACK_SUFFIXES, AUX_CODE_SCHEME_IDS, write_install_payload
+from install_payload import (AUX_CODE_PACK_SUFFIXES, AUX_CODE_SCHEME_IDS, CHAT_OCR_MODULE,
+                             chat_ocr_files, write_install_payload)
 from source_date import iso_utc, source_date_epoch
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -503,6 +504,29 @@ def copy_laya_runtime(build_dir: str, config: str) -> None:
         missing("models/ngram/zh.ngram not found (run scripts/fetch_deps.py); packaging without the word n-gram")
 
 
+def copy_chat_ocr(build_dir: str, config: str) -> None:
+    """An x64 module beside its NPU-only runtime, independent of the IME's startup dependencies."""
+    import fetch_deps
+
+    server = Path(built_binary_path(build_dir, config, "server", "zhiyi-server.exe")).parent
+    module = server / CHAT_OCR_MODULE
+    if not module.is_file():
+        missing("Intel NPU OCR module missing (run scripts/fetch_deps.py --group chat-ocr, configure and rebuild)")
+        return
+    files = chat_ocr_files()
+    for path, expected in files.values():
+        if not path.is_file() or fetch_deps.sha256_file(path) != expected:
+            missing(f"OCR dependency missing or mismatched: {path} (run scripts/fetch_deps.py --group chat-ocr)")
+            return
+    sources = {name: path for name, (path, _) in files.items()}
+    sources[CHAT_OCR_MODULE] = module
+    for name, source in sources.items():
+        target = Path(DIST_DIR) / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, target)
+        print(f"  {name}")
+
+
 def copy_hant_ngram(dist_dir: str, source_dir: str = os.path.join(ROOT, "models", "ngram")) -> bool:
     """The zh-Hant word n-gram (Traditional Chinese data, P19 plan A: in the installer) as
     ngram/zh-Hant.ngram: models/ngram/zh-Hant-free.ngram from scripts/fetch_deps.py, only with the
@@ -556,6 +580,7 @@ def copy_binaries(
     copy_binary(build_dir, config, "resource", "zhiyi-resources.dll")
     copy_binary(build_dir, config, "server", "zhiyi-server.exe")
     copy_laya_runtime(build_dir, config)
+    copy_chat_ocr(build_dir, config)
     copy_hant_ngram(DIST_DIR)
     copy_binary(build_dir, config, "settings", "zhiyi-settings.exe")
     # The WebView2 settings page (settings/web, user 2026-12-09), next to zhiyi-settings.exe as

@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Zhiyi IME Contributors. GPL-3.0-only.
 #include "reranker.h"
+#include "input_cache.h"
 
 #include <windows.h>
 #include <intrin.h>
@@ -749,7 +750,7 @@ std::shared_ptr<const ContextKV> Reranker::context_kv(const std::vector<int64_t>
                                                        const std::vector<int64_t>& units, bool need_cross,
                                                        const Ort::RunOptions* stop) const {
   need_cross = need_cross && next_graph_;
-  {
+  if (InputCacheScope::allowed()) {
     std::lock_guard<std::mutex> lk(contexts_mutex_);
     for (size_t i = 0; i < contexts_.size(); ++i) {
       if (contexts_[i]->ids != ids) continue;
@@ -852,6 +853,7 @@ std::shared_ptr<const ContextKV> Reranker::context_kv(const std::vector<int64_t>
     kv->hidden.assign(d, d + info.GetElementCount());
     if (need_cross && !head_cross(*kv)) return nullptr;
   }
+  if (!InputCacheScope::allowed()) return kv;
   std::lock_guard<std::mutex> lk(contexts_mutex_);
   contexts_.insert(contexts_.begin(), kv);
   if (contexts_.size() > kContextCacheEntries) contexts_.resize(kContextCacheEntries);

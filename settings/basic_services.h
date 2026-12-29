@@ -20,6 +20,7 @@
 #include <string>
 #include <vector>
 
+#include <cxxime/config.h>
 #include <cxxime/keyboard_shortcut.h>
 #include <cxxime/punct_types.h>
 #include <cxxime/scheme_package.h>
@@ -103,6 +104,10 @@ public:
     // ---- Privacy: every log of both tiers and the diagnostic log (ExperienceLog::delete_all_logs). False
     // when something stays.
     virtual bool delete_logs() { return true; }
+    enum class ChatPick { kPicked, kCancelled, kInvalid, kFull };
+    enum class ChatNpu { kMissing, kUnavailable, kReady };
+    virtual ChatPick choose_chat_area(void*, std::vector<Config::ChatArea>&) { return ChatPick::kCancelled; }
+    virtual ChatNpu check_chat_npu() { return ChatNpu::kMissing; }
     // The Profile page's counts (issue #78, profile_stats.h): zhiyi-server clears them; with no
     // server running the file is deleted here. False when it stays.
     virtual bool clear_profile_stats() { return true; }

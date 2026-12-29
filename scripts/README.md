@@ -10,6 +10,7 @@
 |------|------|
 | `fetch_deps.py`、`deps.lock.json` | 按固定地址和 SHA-256 下载构建与安装包需要的文件（模型、n-gram、VAD、语言包、ONNX Runtime、WebView2 SDK、NSIS），以及繁體数据的来源（`hant` 组：zh-Hant n-gram、内置繁體码表的上游原文件；繁體数据全部进安装包，默认就取） |
 | `fetch_onnxruntime.py` | 只下载 ONNX Runtime 和 DirectML 到 `third_party/onnxruntime/`（`fetch_deps.py --group runtime`） |
+| `fetch_deps.py --group chat-ocr` | 下载 OpenVINO 的 x64 开发文件、Intel NPU 运行库、PP-OCRv4 模型和字表，见[构建与实测](../docs/development.md#聊天上下文与-intel-npu) |
 | `fetch_model.py` | 只下载 Laya 模型到 `models/laya/`、词语 n-gram 到 `models/ngram/` |
 | `package.py` | 构建 x64 与 x86、准备词典、收集文件、校验、用 NSIS 生成安装包（`package_laya.bat` 调用） |
 | `install_payload.py`、`verify_package.py`、`package_checks/` | 安装文件清单与发布包静态校验；`package_checks/private_paths.py` 检查发版脚本里没有私人路径 |

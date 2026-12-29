@@ -47,7 +47,8 @@ public:
 
 private:
     // tail: what the request carried after the struct (SET_CONTEXT's head, F4); valid during the call only.
-    cxxime::IPCResponse handle_request(const cxxime::IPCRequest& request, std::string_view tail = {});
+    cxxime::IPCResponse handle_request(const cxxime::IPCRequest& request, std::string_view tail = {},
+                                       uint32_t chat_peer_pid = 0);
     void prepare_user_data_shutdown();
     static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
 
