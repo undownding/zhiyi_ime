@@ -400,6 +400,7 @@ void advance_candidate_revision(SessionEntry& entry, const CandidateStateToken& 
 // its switches, how many words a page holds): words computed before it are for the old settings.
 bool next_words_settings_differ(const cxxime::Config& before, const cxxime::Config& after) {
     return before.laya.next_words != after.laya.next_words ||
+           before.laya.intel_npu != after.laya.intel_npu ||
            before.plugins.enable != after.plugins.enable || before.plugins.next != after.plugins.next ||
            before.uni.enable != after.uni.enable || before.uni.model != after.uni.model ||
            before.uni.device != after.uni.device ||

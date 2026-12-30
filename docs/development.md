@@ -11,7 +11,7 @@
 
 ## 公开范围
 
-公开仓库有输入法的全部源码、构建和打包脚本、生成词典的工具。测试、调试和基准工具不公开，CMake 只在它们的目录存在时才构建。
+公开仓库有输入法的全部源码、构建和打包脚本、生成词典的工具和 [Feather 推理基准](intel-npu.md)。其他测试、调试和基准工具不公开，CMake 只在它们的目录存在时才构建。
 
 ## 构建
 
@@ -65,7 +65,8 @@ Get-Process | ForEach-Object { $_.Modules } | Where-Object ModuleName -like 'zhi
 | 按上文组长句 | `laya.compose` | 由解码器按打出的音节写出整句 |
 | 联想 | `laya.next_words` | 上屏后写出接下来可能的词，见 [联想](next-words.md) |
 
-- 模型用 ONNX Runtime 在 CPU 上运行，默认 4 个线程，不用显卡。三个功能都关掉时不加载。
+- 模型默认用 ONNX Runtime 在 CPU 上运行，默认 4 个线程。三个功能都关掉时不加载。
+- [可选的 Intel NPU 支持](intel-npu.md)把三个功能共用的编码器交给 OpenVINO，解码器仍用 CPU。普通构建不依赖 OpenVINO。开发工具 `zhiyi-npu-bench` 也可以测试显卡。
 - 模型文件在 `models\laya\`（安装后是程序目录的 `laya\`）。训练代码和训练数据不公开。
 - 另有简体、繁体、粤语各一个词语 n-gram，在 `ngram\`。它们和模型一起给候选打分；繁体的只在用到繁体时加载，粤语的只在用粤拼时。
 - 代码在 `engine/src/laya_rerank.cc` 和 `engine/src/laya/`。`Reranker` 管理会话和推理，`DecoderComposer` 组句，`NextWords` 写联想，`Ngram` 读 n-gram。
@@ -78,7 +79,7 @@ Get-Process | ForEach-Object { $_.Modules } | Where-Object ModuleName -like 'zhi
 - 同一段上文只算一次。它在每一层的键和值留在内存里，之后每个键只算新打的部分（`laya.context_cache`）。
 - 长句在后台算（`server/src/continuation_worker.cc`）。按键时先给出词频组的句子，停顿 `laya.continuation_delay_ms` 后模型才开始算，
   算完再通知 TSF 模块来取。期间继续打字，旧的结果就作废。
-- 首次启动时把权重按本机 CPU 排好，写进本机缓存，以后直接映射，见 [路径解析](path-resolution.md#模型缓存)。
+- 后台加载 Feather 时在内存里准备权重。分词器首次加载后写入[本机缓存](path-resolution.md#模型缓存)，以后直接映射。
 
 选词的规则和它与词频、学习记录的先后见 [候选排序](candidate-ordering.md)。全部 `laya.*` 配置项见 [设置指南](settings-guide.md#配置文件)。
 
