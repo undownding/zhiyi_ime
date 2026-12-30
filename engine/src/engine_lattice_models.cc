@@ -82,9 +82,11 @@ bool Engine::rank_readings(const CompositionState& state, bool is_page, std::vec
         // Zhuyin is told as symbols and tones: the best reading's, a slip put right or not.
         const Reading* read = zhuyin ? &readings.front() : model_reading(readings);
         const std::string typed = zhuyin ? zhuyin_meant(*read) : read ? pinyin_letters(*read, scheme, input) : input;
-        scores.words = LayaRerank::instance().word_scores(config, laya_context(state), typed, read ? syllables_of(*read) : std::string(),
-                                                          texts, is_page && may_record(),
-                                                          is_page || zhuyin ? &context_read_ : nullptr);  // or the window's (list_zhuyin_picks)
+        // Keep OCR out of the search, sentence generation and any second model.
+        scores.words = LayaRerank::instance().word_scores(
+            config, laya_context(state), typed, read ? syllables_of(*read) : std::string(), texts,
+            is_page && may_record(), is_page || zhuyin ? &context_read_ : nullptr,
+            is_page && word_leads ? chat_prefix_for_rank() : std::string());
         if (!scores.words.empty() && *second_scores && word_leads) {
             std::vector<std::string> asked;
             std::vector<std::size_t> places;

@@ -790,8 +790,9 @@ Intel NPU chat OCR
 The optional chat-ocr/ directory includes the following unmodified third-party files.
 The Apache License, Version 2.0 is in licenses/Apache-2.0.txt.
 
-- Intel OpenVINO Runtime 2026.4.1, its ONNX frontend and Intel NPU plugin, and oneTBB
-  (openvino.dll, openvino_onnx_frontend.dll, openvino_intel_npu_plugin.dll, tbb12.dll).
+- Intel OpenVINO Runtime 2026.4.1, its ONNX and IR frontends, Intel NPU plugin and oneTBB
+  (openvino.dll, openvino_onnx_frontend.dll, openvino_ir_frontend.dll,
+  openvino_intel_npu_plugin.dll, tbb12.dll).
   Copyright Intel Corporation. Apache-2.0. https://github.com/openvinotoolkit/openvino
   and https://github.com/uxlfoundation/oneTBB. Additional third-party notices appear in
   licenses/openvino-runtime-third-party-programs.txt and

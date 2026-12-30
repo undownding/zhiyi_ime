@@ -23,6 +23,8 @@ PAST_NAMES = ["past_enc_k", "past_enc_v"]
 DOMAIN = "org.zhiyi"
 RUNTIME = (
     "openvino.dll", "openvino_c.dll", "tbb12.dll", "openvino_ir_frontend.dll",
+    # Chat OCR needs the ONNX frontend here if Feather loaded OpenVINO first.
+    "openvino_onnx_frontend.dll",
     "openvino_intel_npu_plugin.dll", "openvino_intel_npu_compiler_loader.dll",
     "openvino_intel_npu_compiler.dll", "openvino_intel_npu_vm_runtime.dll",
 )

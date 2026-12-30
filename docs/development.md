@@ -96,7 +96,8 @@ Get-Process | ForEach-Object { $_.Modules } | Where-Object ModuleName -like 'zhi
 - `capture.cc` 使用 Windows Graphics Capture 的 [CreateForWindow](https://learn.microsoft.com/en-us/windows/win32/api/windows.graphics.capture.interop/nf-windows-graphics-capture-interop-igraphicscaptureiteminterop-createforwindow)（Windows 10 1903 起），通过 Direct3D 11 在显存中裁剪。只映射选区。每次关闭帧和会话，保留图形设备。没有桌面截屏的备用路径。
 - `npu.cc` 用 [OpenVINO 的 NPU 设备](https://docs.openvino.ai/2026/openvino-workflow/running-inference/inference-devices-and-modes/npu-device.html)和 Intel 驱动编译 PP-OCRv4 的两个静态网络。检测输入为 960 × 640，逐行识别输入为 480 × 48。设备不支持时跳过，不改用 CPU 或 GPU 做 OCR。预处理、CTC 解码和文字过滤在 CPU 上完成。
 - `text.cc` 优先保留底部 10 行中最近的 5 条消息，尝试排除时间、昵称和居中提示。仅在左右两侧都有消息时按左边为对方、右边为自己加标签。角色和过滤都可能出错。
-- 识别文字只作为 `LayaApplyOptions::chat_prefix` 传给内置选词，光标前文字和已选片段优先。普通上文、插件接口、组句、联想、统计、学习和记忆都不接收识别文字。含 OCR 的请求绕过共享的分词、KV 和打分缓存。
+- 识别文字通过 `chat_prefix` 单独传给内置选词。统一候选搜索走 `LayaRerank::word_scores`，其他选词路径走 `LayaRerank::apply`。光标前文字和已选片段优先。普通上文、插件接口、组句、联想、统计、学习和记忆都不接收识别文字。含 OCR 的请求绕过共享的分词、KV 和打分缓存。
+- 聊天识别和 Feather 编码器共用进程中先加载的 OpenVINO 运行库。两个目录都需要 ONNX 和 IR 前端，以便按任意顺序启用这两项功能。
 
 使用开发构建（`CXXIME_PRODUCTION_BUILD=OFF`、`CXXIME_BUILD_TESTS=ON`），取好 `runtime`、`webview2`、`model`、`chat-ocr` 四组依赖并生成拼音词典。硬件测试需 Intel NPU 及可用驱动。以下命令按 Ninja 构建目录编写，Visual Studio 构建把最后两行的 `build\server` 改成 `build\server\Release`。
 

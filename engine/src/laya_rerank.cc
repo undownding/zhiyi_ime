@@ -2111,49 +2111,60 @@ std::string LayaRerank::ngram_file(const Config& config) {
 
 std::vector<double> LayaRerank::word_scores(const Config& config, const std::string& context, const std::string& input,
                                             const std::string& syllables, const std::vector<std::string>& texts,
-                                            bool profile, std::string* context_read) {
+                                            bool profile, std::string* context_read, const std::string& chat_prefix) {
     const auto& lc = config.laya;
-    if (texts.size() < 2 || (!has_context(context) && !lc.ngram_without_context)) return {};
-    const std::string ctx = text_for_model(context, lc.context_chars, &State::words_start);
+    const bool chat = !chat_prefix.empty() && chat_ocr_enabled(config);
+    if (texts.size() < 2 || (!chat && !has_context(context) && !lc.ngram_without_context)) return {};
+    // Only the draft may reach the capture hook, shared cache and input log.
+    const std::string draft = text_for_model(context, lc.context_chars, &State::words_start);
     State& s = state();
     CaptureFn capture;
     {
         std::lock_guard<std::mutex> lk(s.mu);
         capture = s.capture;
     }
-    if (capture && !capture(ctx, input, texts)) return {};
+    if (capture && !capture(draft, input, texts)) return {};
     const std::shared_ptr<laya::Reranker> model = get_model(config);
     if (!model) return {};
     const std::vector<laya::Unit> units = pinyin_units(*model, syllables, input);
     const bool hant = traditional(config);  // its format takes the letters as text
     const bool zhuyin = std::any_of(input.begin(), input.end(), [](char c) { return (c & 0x80) != 0; });  // or its symbols
     if (hant && !model->has_hant_choice()) return {};
-    std::string key = "lattice\x1f" + continuation_key(ctx, units);
-    if (hant) key += "\x1fhant " + input;
-    for (const std::string& text : texts) key += '\x1f' + text;
-    if (context_read) *context_read = ctx;
+    std::string key;
+    if (!chat) {
+        key = "lattice\x1f" + continuation_key(draft, units);
+        if (hant) key += "\x1fhant " + input;
+        for (const std::string& text : texts) key += '\x1f' + text;
+    }
+    if (context_read) *context_read = draft;
     {
         std::lock_guard<std::mutex> lk(s.mu);
         ++s.stats.calls;
-        const auto scored = s.cache_scores.find(key);
+        const auto scored = chat ? s.cache_scores.end() : s.cache_scores.find(key);
         if (scored != s.cache_scores.end()) return scored->second;
     }
     std::vector<double> ln_p;
     const auto started = std::chrono::steady_clock::now();
     try {
+        const laya::InputCacheScope cache(chat);
+        std::string combined;
+        if (chat) combined = last_characters(chat_prefix + draft, lc.context_chars);
+        const std::string& ctx = chat ? combined : draft;
         const std::vector<float> scored =
             hant ? model->score_hant(ctx, syllables.empty() ? std::string() : zhuyin ? input : letters_only(input), texts) : model->score(ctx, texts, units);
         for (const float p : scored) ln_p.push_back(std::log((std::max)(p, 1e-9f)));
     } catch (const std::exception& e) {
-        laya_log(L"inference failed: " + laya::utf8_to_wide(e.what()));
+        if (!chat) laya_log(L"inference failed: " + laya::utf8_to_wide(e.what()));
     }
     if (ln_p.size() != texts.size()) return {};
     const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
     {
         std::lock_guard<std::mutex> lk(s.mu);
         s.stats.last_ms = ms;
-        if (s.cache_scores.size() > 4096) s.cache_scores.clear();
-        s.cache_scores[key] = ln_p;
+        if (!chat) {
+            if (s.cache_scores.size() > 4096) s.cache_scores.clear();
+            s.cache_scores[key] = ln_p;
+        }
     }
     if (profile) count_model_time(ProfileStats::Scene::kWord, ms);
     return ln_p;

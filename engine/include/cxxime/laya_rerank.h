@@ -256,7 +256,7 @@ public:
     // go on. Whether the model may choose words here is the caller's to ask (Engine::stage_active). `context_read` gets the text before the caret it read.
     std::vector<double> word_scores(const Config& config, const std::string& context, const std::string& input,
                                     const std::string& syllables, const std::vector<std::string>& texts, bool profile,
-                                    std::string* context_read);
+                                    std::string* context_read, const std::string& chat_prefix = {});
     // The sentence model: for each path, ln P of the sentences it writes for it and of path.texts, of which those it
     // cannot write are left out. A path it has not read yet is empty and goes to `work` (compute_continuation), or, not
     // in the background, is read now.

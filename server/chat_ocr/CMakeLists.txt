@@ -43,7 +43,8 @@ target_compile_definitions(cxxime-chat-ocr PRIVATE _ITERATOR_DEBUG_LEVEL=0)
 cxxime_add_version_resource(cxxime-chat-ocr "知意输入法 Intel NPU 聊天识别" "zhiyi-chat-ocr.dll" VFT_DLL)
 
 set(ocr_files "${ocr_dir}/det.onnx" "${ocr_dir}/rec.onnx" "${ocr_dir}/keys.txt")
-foreach(lib openvino openvino_onnx_frontend openvino_intel_npu_plugin tbb12)
+# OpenVINO discovers both frontends beside the first openvino.dll loaded in the process.
+foreach(lib openvino openvino_onnx_frontend openvino_ir_frontend openvino_intel_npu_plugin tbb12)
     list(APPEND ocr_files "${ov_dir}/bin/${lib}.dll")
 endforeach()
 add_custom_target(cxxime-chat-ocr-files

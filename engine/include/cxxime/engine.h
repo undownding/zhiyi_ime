@@ -895,6 +895,7 @@ private:
     bool phrase_committed_ = false;  // the commit is a custom phrase: not the model's context
     bool last_commit_phrase_ = false;  // last_commit_phrase()
     std::string laya_context(const CompositionState& state) const;
+    std::string chat_prefix_for_rank() const;
     std::string text_before(const CompositionState& state, std::size_t max_chars) const;  // its last characters
     std::string continuation_key(const CompositionState& state) const;
     std::string text_after_caret_;

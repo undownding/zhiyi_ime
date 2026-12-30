@@ -786,6 +786,10 @@ bool Engine::accepts_chat_context() const {
     return !more_chars_than(live_laya_history(), static_cast<std::size_t>(runtime_->config().laya.context_chars - 1));
 }
 
+std::string Engine::chat_prefix_for_rank() const {
+    return chat_context_ && accepts_chat_context() ? chat_context_() : std::string();
+}
+
 void Engine::set_text_before_caret(const std::string& text) {
     chat_context_ = {};
     if (private_input_) {  // nothing of a private box is kept
@@ -3057,9 +3061,7 @@ TranslationResult Engine::translate_composition(const CompositionState& state,
         if (direct_aux_pass_ && letters_inside(runtime_->config().advanced)) options.deadline = deadline;
         options.profile = may_record() && !direct_aux_pass_;  // issue #78
         if (is_page) options.context_read = &context_read_;
-        if (is_page && builtin_rank && !private_input_ && chat_context_ && chat_ocr_enabled(runtime_->config())) {
-            options.chat_prefix = chat_context_();
-        }
+        if (is_page && builtin_rank) options.chat_prefix = chat_prefix_for_rank();
         options.second_scores =
             choice_for_page(state, result, typed.text, model_pinyin(request.input, result, ModelReading::kSyllables));
         // Shuangpin, the full-pinyin bridge: what the stages add learns by its syllables (below).

@@ -161,6 +161,7 @@ int run(const fs::path& dictionary, const fs::path& scratch) {
         return true;
     });
     Counts all, unseen;
+    bool ocr_changed_pick = false;
     test::Drawing light, dark(true);
     std::vector<long long> times;
     for (const auto& example : examples) {
@@ -184,8 +185,13 @@ int run(const fs::path& dictionary, const fs::path& scratch) {
         }
         ++all.n;
         unseen.n += novel;
+        std::string baseline;
         for (int i = 0; i < 5; ++i) {
-            const bool correct = rank(e, example, input[i], isolated) == example.wanted;
+            const auto pick = rank(e, example, input[i], isolated);
+            if (i == 0) baseline = pick;
+            if (i >= 3 && !input[i].empty() && !pick.empty() && !baseline.empty() && pick != baseline)
+                ocr_changed_pick = true;
+            const bool correct = pick == example.wanted;
             all.correct[i] += correct;
             if (novel) unseen.correct[i] += correct;
         }
@@ -205,7 +211,9 @@ int run(const fs::path& dictionary, const fs::path& scratch) {
     std::cout << "OCR p50=" << times[times.size() / 2]
               << "ms p95=" << times[times.size() * 95 / 100] << "ms  model comparisons=" << calls
               << "  isolated=" << isolated << "\n";
-    return isolated && calls && all.read ? 0 : 1;
+    // Recognition can succeed even if the candidate search ignores every OCR result.
+    if (!ocr_changed_pick) std::cerr << "OCR did not change any first candidate\n";
+    return isolated && calls && all.read && ocr_changed_pick ? 0 : 1;
 }
 } // namespace
 
