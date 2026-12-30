@@ -25,8 +25,10 @@ public:
     // context_head_of; empty otherwise). `tail` points into the read buffer and is valid only during
     // the call: copy it before handing it to anything asynchronous.
     // `view` (empty): the bytes to send after the answer (view_wire.h).
+    // The peer PID comes from the pipe, never from a field supplied by the client. Zero
+    // unless this connection opened the session for which it requests local chat context.
     using RequestHandlerEx =
-        std::function<IPCResponse(const IPCRequest&, std::string_view tail, std::string* view)>;
+        std::function<IPCResponse(const IPCRequest&, std::string_view tail, std::string* view, uint32_t peer_pid)>;
     using DisconnectHandler = std::function<void(uint32_t)>;
 
     IpcServer() = default;

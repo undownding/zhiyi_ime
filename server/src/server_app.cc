@@ -422,8 +422,8 @@ bool ServerApp::initialize(const std::string& dict_path, const std::string& conf
     correction_.start(std::move(correction_sessions), initial_config);
 
     ipc_server_.set_handler_ex(
-        [this](const cxxime::IPCRequest& req, std::string_view tail, std::string* view) {
-            return handle_request(req, tail, view);
+        [this](const cxxime::IPCRequest& req, std::string_view tail, std::string* view, uint32_t peer_pid) {
+            return handle_request(req, tail, view, peer_pid);
         });
     ipc_server_.set_disconnect_handler([this](uint32_t session_id) {
         voice_.session_ended(session_id);
@@ -611,7 +611,7 @@ void ServerApp::notify_session(uint32_t session_id, cxxime::UiCommandType type) 
 }
 
 cxxime::IPCResponse ServerApp::handle_request(const cxxime::IPCRequest& request, std::string_view tail,
-                                              std::string* view_bytes) {
+                                              std::string* view_bytes, uint32_t chat_peer_pid) {
     CXXIME_LOG(L"handle_request: cmd=%u, session=%u",
                (uint32_t)request.command, request.session_id);
 
@@ -734,7 +734,7 @@ cxxime::IPCResponse ServerApp::handle_request(const cxxime::IPCRequest& request,
             request.candidate_ui.presenter != cxxime::CandidateUiContext::Presenter::NONE;
         auto r = session_mgr_.process_key(request.session_id, event, visible_candidate_count,
                                           cxxime::caret_text(request), expand_supported, page_shown,
-                                          (request.key_flags & cxxime::kKeyTypedMayBeLogged) != 0);
+                                          (request.key_flags & cxxime::kKeyTypedMayBeLogged) != 0, chat_peer_pid);
 
         fill_process_response(r, &response);
         response.key_handled =

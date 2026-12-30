@@ -121,6 +121,45 @@
       ]
     },
     {
+      "name": "openvino-npu",
+      "group": "chat-ocr",
+      "what": "OpenVINO 2026.4.1 x64 C++ headers, NPU runtime and oneTBB (Apache-2.0), no Python at runtime",
+      "url": "https://files.pythonhosted.org/packages/d0/44/66a61b7cfccea1dfa20e95a04b4157f07a0e4dc3f7e894b22a92abb8822b/openvino-2026.4.1-22982-cp312-cp312-win_amd64.whl",
+      "sha256": "4e04316abff1b99e29b8cbd38deaef9bde4739eba216d982d4b3981e456ecd87",
+      "dest": "third_party/openvino",
+      "extract": [
+        {"member": "openvino/include/openvino/", "to": "include/openvino/"},
+        {"member": "openvino/libs/openvino.lib", "to": "lib/openvino.lib", "sha256": "32be5b1f6e4ec3cec16a7860916c0b1192ae4c2b91431cce4b29f0dfae85612e"},
+        {"member": "openvino/libs/openvino.dll", "to": "bin/openvino.dll", "sha256": "f6a5f2491bcc9eee95e755d29e2adffcdbaeb96d967b047d9426ad0c67bcaacf"},
+        {"member": "openvino/libs/openvino_onnx_frontend.dll", "to": "bin/openvino_onnx_frontend.dll", "sha256": "305a61060fd64cc3f856e9e81ccc58db821cc6b53d4a94eceb1864c41d5135be"},
+        {"member": "openvino/libs/openvino_intel_npu_plugin.dll", "to": "bin/openvino_intel_npu_plugin.dll", "sha256": "5f72a34b24a2fb62c78a3d580fd069d0f124ed0bebe3a112ad6d8ffd7d1fd02b"},
+        {"member": "openvino/libs/tbb12.dll", "to": "bin/tbb12.dll", "sha256": "31561a3582e6d0dc5801d079ec23676414296bfce306f0cc9cffbaceaf61d828"},
+        {"member": "openvino-2026.4.1.dist-info/licenses/licensing/runtime-third-party-programs.txt", "to": "licenses/runtime-third-party-programs.txt", "sha256": "caf4040a8c3043c9fdc7638ccc61078b40ce623e69e3bcd2bc544ae70a368b2f"},
+        {"member": "openvino-2026.4.1.dist-info/licenses/licensing/onetbb_third-party-programs.txt", "to": "licenses/onetbb_third-party-programs.txt", "sha256": "b10997cc50652ba6ab365e3bc43e13057681cd4a56533b46171529bd249749f3"}
+      ]
+    },
+    {
+      "name": "pp-ocrv4",
+      "group": "chat-ocr",
+      "what": "PaddleOCR Chinese PP-OCRv4 detection and recognition ONNX models from RapidOCR (Apache-2.0)",
+      "url": "https://files.pythonhosted.org/packages/ba/12/1e5497183bdbe782dbb91bad1d0d2297dba4d2831b2652657f7517bfc6df/rapidocr_onnxruntime-1.4.4-py3-none-any.whl",
+      "sha256": "971d7d5f223a7a808662229df1ef69893809d8457d834e6373d3854bc1782cbf",
+      "dest": "models/chat-ocr",
+      "extract": [
+        {"member": "rapidocr_onnxruntime/models/ch_PP-OCRv4_det_infer.onnx", "to": "det.onnx", "sha256": "d2a7720d45a54257208b1e13e36a8479894cb74155a5efe29462512d42f49da9"},
+        {"member": "rapidocr_onnxruntime/models/ch_PP-OCRv4_rec_infer.onnx", "to": "rec.onnx", "sha256": "48fc40f24f6d2a207a2b1091d3437eb3cc3eb6b676dc3ef9c37384005483683b"}
+      ]
+    },
+    {
+      "name": "pp-ocr-keys",
+      "group": "chat-ocr",
+      "what": "PP-OCRv4 recognition alphabet (Apache-2.0)",
+      "url": "https://raw.githubusercontent.com/PaddlePaddle/PaddleOCR/v2.10.0/ppocr/utils/ppocr_keys_v1.txt",
+      "sha256": "a1c84d9bdb9ab29043c58896224d32941783eb821629618416dcb08f12886492",
+      "dest": "models/chat-ocr",
+      "file": "keys.txt"
+    },
+    {
       "name": "silero-vad",
       "group": "voice",
       "what": "Silero VAD (MIT), beside zhiyi-server.exe for voice plugins",

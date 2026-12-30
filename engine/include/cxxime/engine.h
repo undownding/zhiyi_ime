@@ -172,6 +172,13 @@ public:
     // The text the built-in model read before the input to order the page shown, the words already picked in this input
     // included; empty when it read none.
     const std::string& context_read() const { return context_read_; }
+    // One composition's optional, short-lived hint for built-in word choice. Releasing the
+    // callback cancels the read. It never enters laya_history_, the ordinary context shared
+    // with plugins, translation, next words, memory and the experience log.
+    bool accepts_chat_context() const;
+    void set_chat_context(std::function<std::string()> read) {
+        if (!private_input_) chat_context_ = std::move(read);
+    }
     // The text before the caret, read from the input box when a composition starts: it
     // replaces the context remembered from earlier commits.
     void set_text_before_caret(const std::string& text);
@@ -1044,6 +1051,7 @@ private:
     bool direct_aux_inner_ = false;
     bool direct_aux_pass_ = false;
     std::string context_read_;  // context_read()
+    std::function<std::string()> chat_context_;
     // Issue #116: the direct aux candidates last found, whether the first of them goes before the usual first, and the
     // page's continuation_key.
     struct DirectAuxCandidates {

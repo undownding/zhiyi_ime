@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+from pathlib import Path
 
 # The built-in aux-code scheme packs (docs/aux-code.md, F8 §2.5): built by data/tools/build_aux_data.py
 # --packs into <build>/auxcode and shipped flat in data/auxcode, where AuxCodeTable::load_scheme
@@ -11,7 +12,22 @@ import os
 AUX_CODE_SCHEME_IDS = ("components", "wubi", "strokes")
 AUX_CODE_PACK_SUFFIXES = ("scheme.json", "chars.tsv", "LICENSE.txt")
 # The big data folders a fast NSIS build (--fast) stores uncompressed (NSIS path separators).
-LARGE_DATA_DIRECTORIES = ("data", "data\\tables", "laya", "ngram")
+LARGE_DATA_DIRECTORIES = ("data", "data\\tables", "laya", "ngram", "chat-ocr")
+CHAT_OCR_MODULE = "chat-ocr/zhiyi-chat-ocr.dll"
+
+
+def chat_ocr_files() -> dict[str, tuple[Path, str]]:
+    """Installer name -> pinned input and digest. Never include extra OpenVINO plugins or build files."""
+    import fetch_deps
+
+    files = {}
+    for name in ("openvino-npu", "pp-ocrv4", "pp-ocr-keys"):
+        for path, digest in fetch_deps.pinned_outputs(fetch_deps.item(name)):
+            if path.suffix == ".lib":
+                continue
+            prefix = "licenses/openvino-" if path.parent.name == "licenses" else "chat-ocr/"
+            files[prefix + path.name] = path, digest
+    return files
 
 
 def aux_code_pack_files() -> list[str]:
@@ -65,9 +81,9 @@ def write_install_payload(
     # data/tables: the built-in Traditional shape tables (#76 S10; dictionary_manifest.json lists
     # them). Like the rest of the Traditional data in the installer since P19; a development package
     # (--allow-missing) may lack it, the package checks require it otherwise.
-    for directory in ("data", "data/glossary", "data/opencc", "data/tables", "licenses", "laya", "ngram"):
+    for directory in ("data", "data/glossary", "data/opencc", "data/tables", "licenses", "laya", "ngram", "chat-ocr"):
         source_dir = os.path.join(dist_dir, *directory.split("/"))
-        if directory in ("laya", "ngram", "data/glossary", "data/tables") and not os.path.isdir(source_dir):
+        if directory in ("laya", "ngram", "chat-ocr", "data/glossary", "data/tables") and not os.path.isdir(source_dir):
             continue
         for entry in sorted(os.scandir(source_dir), key=lambda item: item.name):
             if entry.is_file():

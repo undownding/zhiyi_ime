@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import json
 import os
+from pathlib import Path
 
-from install_payload import aux_code_pack_files
+from install_payload import CHAT_OCR_MODULE, aux_code_pack_files, chat_ocr_files
 from package_checks.common import add_error, forbid_text, read_text, require_file, require_text
 
 
@@ -90,6 +91,18 @@ def check_installer_payload(
     # Silero VAD (F3) is optional, its license is not.
     if "silero_vad.onnx" in files:
         required.add("licenses/silero-vad-MIT.txt")
+    if (Path(dist_dir) / "chat-ocr").is_dir() or any(name.startswith("chat-ocr/") for name in files):
+        from fetch_deps import sha256_file
+
+        required.add(CHAT_OCR_MODULE)
+        for name, (_, digest) in chat_ocr_files().items():
+            required.add(name)
+            path = Path(dist_dir) / name
+            if path.is_file() and sha256_file(path) != digest:
+                add_error(errors, f"{name}: does not match scripts/deps.lock.json")
+        for name in files:
+            if name.startswith("chat-ocr/") and name not in required:
+                add_error(errors, f"unexpected OCR file: {name}")
     for name in sorted(required - set(files)):
         add_error(errors, f"install-manifest.json: missing `{name}`")
 

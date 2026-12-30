@@ -149,7 +149,7 @@ Windows 10/11 x64 上的 TSF 输入法，C++17。输入法模块运行在每个�
 | 依赖 | 用途 |
 |---|---|
 | ONNX Runtime 1.24.4（DirectML 版） | 推荐模型默认使用 CPU，语音模型也可以用显卡 |
-| OpenVINO 2026.4.1（可选） | 在 [Intel NPU](intel-npu.md) 上运行 Feather 编码器，普通安装包不含此依赖 |
+| OpenVINO 2026.4.1 | 安装包中用于聊天识别，[Intel NPU 上的 Feather 编码器](intel-npu.md)另需准备推理包 |
 | WebView2 | 设置窗口；用系统里的 WebView2 运行时 |
 | nlohmann/json | 配置和各种 JSON |
 | darts-clone | 短码索引查找 |

@@ -784,6 +784,24 @@ codes are derived (the initials of the first and last parts, the longest Wubi co
 eight strokes).
 
 
+Intel NPU chat OCR
+------------------
+
+The optional chat-ocr/ directory includes the following unmodified third-party files.
+The Apache License, Version 2.0 is in licenses/Apache-2.0.txt.
+
+- Intel OpenVINO Runtime 2026.4.1, its ONNX frontend and Intel NPU plugin, and oneTBB
+  (openvino.dll, openvino_onnx_frontend.dll, openvino_intel_npu_plugin.dll, tbb12.dll).
+  Copyright Intel Corporation. Apache-2.0. https://github.com/openvinotoolkit/openvino
+  and https://github.com/uxlfoundation/oneTBB. Additional third-party notices appear in
+  licenses/openvino-runtime-third-party-programs.txt and
+  licenses/openvino-onetbb_third-party-programs.txt.
+- PaddleOCR Chinese PP-OCRv4 text detection and recognition models (det.onnx, rec.onnx)
+  from RapidOCR, rapidocr-onnxruntime 1.4.4, and the PaddleOCR v2.10.0 character list
+  ppocr_keys_v1.txt (keys.txt). Apache-2.0. https://github.com/PaddlePaddle/PaddleOCR
+  and https://github.com/RapidAI/RapidOCR. The source archives and SHA-256 digests
+  are recorded in scripts/deps.lock.json.
+
 Microsoft Visual C++ Runtime
 ----------------------------
 
@@ -799,7 +817,8 @@ OpenVINO (optional Intel NPU support)
 Upstream: https://github.com/openvinotoolkit/openvino
 License: Apache License, Version 2.0
 
-The standard installer does not include OpenVINO. scripts/npu/prepare.py copies the
+The Feather encoder package is separate from the chat OCR runtime.
+scripts/npu/prepare.py copies the
 runtime, oneTBB and device plugins from the openvino 2026.4.1 Python wheel into npu/,
 along with its LICENSE and third-party notices in npu/licenses/. The ONNX and OpenVINO
 IR files in that directory are generated locally from the zhen-feather-1225 model

@@ -329,6 +329,9 @@ class BuiltinNextWords;
 struct NextWordsAsk;
 class PluginNextWords;
 }  // namespace cxxime
+namespace cxxime::chat {
+class Worker;
+}
 namespace cxxime::plugin {
 class Host;
 struct NextRequest;
@@ -425,7 +428,7 @@ public:
                                  const cxxime::CaretText& caret = {},
                                  bool expand_supported = false,
                                  bool page_shown = false,
-                                 bool typed_may_be_logged = false);
+                                 bool typed_may_be_logged = false, uint32_t chat_peer_pid = 0);
     cxxime::CandidatePage search_candidates(const std::string& input);
     bool record_search_result(const std::string& input, const std::string& result);
     // global (issue #69, SELECT_GLOBAL_CANDIDATE): `index` is a global index of the expanded
@@ -770,7 +773,7 @@ private:
 
     // After a key or a pick: the composition's continuation work to the worker, if any.
     void schedule_continuation(uint32_t id, SessionEntry& entry);
-    void continuation_done(uint32_t id, const std::string& key);
+    void continuation_done(uint32_t id, const std::string& key, const std::weak_ptr<void>* chat = nullptr);
     // After a translation: the rank plugin's and the compose plugin's questions, each to its own
     // worker, if any (true when either was submitted); one waiting for an earlier composition is
     // dropped. `refresh`: no key was pressed, so a question that has failed is not asked again.
@@ -842,6 +845,7 @@ private:
     ConfigPatchHandler config_patch_handler_;
     InputSwitchHandler input_switch_handler_;
     std::mutex continuation_mutex_;
+    std::unique_ptr<cxxime::chat::Worker> chat_ocr_;
     std::unique_ptr<ContinuationWorker> continuation_worker_;
     std::unique_ptr<NextWordsWorker> next_words_worker_;  // under continuation_mutex_
     std::unique_ptr<cxxime::plugin::RankWorker> plugin_worker_;  // under continuation_mutex_

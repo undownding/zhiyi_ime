@@ -68,6 +68,8 @@ bool valid_plugin_id_syntax(const std::string& id);
 // box, a well-formed id of a plugin that is not installed never change the choice, they only decide
 // whether the chosen plugin can answer now (nothing falls back to the model).
 bool plugin_chosen(const Config& config, ModelScenario scenario);
+// Only the installed word model can use local OCR. Never offer it to a replacement model.
+bool chat_ocr_enabled(const Config& config);
 // F3: a plugin is chosen for translation (plugins.translate) / voice input (plugins.voice): plugins.enable
 // && a well-formed id. It replaces the built-in translator / voice model, never both. The ONE definition,
 // used by the server and the clients alike.

@@ -9,6 +9,47 @@
   var t = U.t, esc = U.esc, label = U.label, row = U.row;
 
   var COLLECT = "privacy.collect_input";
+  var CHAT = "privacy.chat_ocr";
+  var check = "";
+
+  function chatCard() {
+    return U.card(
+      row({ anchor: "chat-ocr", title: esc(label(CHAT)), desc: esc(t("privacy.chat_what")), ctl: U.sw(CHAT) }) +
+      row({ anchor: "chat-areas", title: esc(t("privacy.chat_regions")), desc: esc(t("privacy.chat_scope")),
+        ctl: U.btn(t("privacy.chat_pick"), "privacy-chat-pick") }) +
+      '<div data-chat-areas></div>' +
+      row({ anchor: "chat-check", title: esc(t("privacy.chat_hardware")),
+        desc: '<span data-chat-status role="status"></span>', ctl: U.btn(t("privacy.chat_check"), "privacy-chat-check") }));
+  }
+
+  function chatStatus() {
+    var el = document.querySelector("#page [data-chat-status]");
+    if (!el) return;
+    el.textContent = t("privacy.chat_" + (check || "probe"));
+    document.querySelector('#page [data-act="privacy-chat-check"]').disabled = check === "checking";
+  }
+
+  function updateAreas(view) {
+    var list = document.querySelector("#page [data-chat-areas]");
+    if (!list) return;
+    var areas = view.chatAreas || [];
+    var hint = !areas.length ? "privacy.chat_empty" :
+      (view.values && view.values[CHAT] && view.chatEligible === false ? "privacy.chat_inactive" : "");
+    var content = hint ? '<div class="chat-hint row-desc">' + esc(t(hint)) + '</div>' : "";
+    areas.forEach(function (area, index) {
+      var name = area.path.split(/[\\/]/).pop();
+      var r = area.rect.map(function (v) { return +(v / 100).toFixed(1) + "%"; });
+      content += row({ cls: "chat-area", title: esc(name),
+        desc: esc(area.path) + "<br>" + esc(area["class"]) + " · " + esc(r[0] + ", " + r[1] + " – " + r[2] + ", " + r[3]),
+        ctl: U.btn(t("privacy.chat_remove"), "privacy-chat-remove",
+          ' data-index="' + index + '" aria-label="' + esc(t("privacy.chat_remove") + " " + name) + '"') });
+    });
+    if (list._chatContent !== content) {
+      list.innerHTML = content;
+      list._chatContent = content;
+    }
+    chatStatus();
+  }
 
   function render(p) {
     // Input collection is the page's own switch: turning it on asks first.
@@ -28,16 +69,24 @@
         desc: '<button type="button" class="link" data-act="privacy-doc">' + esc(t("privacy.doc_link")) +
         U.svg('<path d="M4.5 2.5h5v5M9.5 2.5 3 9"/>', "0 0 12 12") + "</button>",
         ctl: U.btn(t("privacy.open_logs"), "privacy-open-logs") + '<button type="button" class="btn small danger" data-act="privacy-delete-logs">' + esc(t("privacy.delete_logs")) + "</button>" }));
-    return U.pageHead(p) + U.section(t("privacy.card_program"), program) + U.section(t("privacy.card_profile"), profile) +
+    return U.pageHead(p) + U.section(t("privacy.card_chat"), chatCard()) +
+      U.section(t("privacy.card_program"), program) + U.section(t("privacy.card_profile"), profile) +
       U.section(t("privacy.card_records"), records);
   }
 
   function update(view) {
+    updateAreas(view);
     var el = document.querySelector("#page [data-privacy-collect]");
     if (el) el.setAttribute("aria-checked", String(!!(view.values && view.values[COLLECT])));
   }
 
   function failed(e, key) { U.toast((e && e.text) || t(key), "error"); }
+
+  function editChat(method, args) {
+    B.call(method, args || {}).then(function (r) {
+      if (r && r.view) window.ZhiyiApp.setView(r.view);
+    }, function (err) { failed(err, "privacy.chat_invalid"); });
+  }
 
   var root = null;
   function onClick(e) {
@@ -53,7 +102,20 @@
     }
     var a = e.target.closest("[data-act]");
     if (!a) return;
-    if (a.dataset.act === "privacy-open-logs") {
+    if (a.dataset.act === "privacy-chat-pick") {
+      U.confirm(t("privacy.chat_pick"), t("privacy.chat_how"), { ok: t("privacy.chat_pick") }).then(function (yes) {
+        if (yes) editChat("privacy.addChatArea");
+      });
+    } else if (a.dataset.act === "privacy-chat-remove") {
+      editChat("privacy.removeChatArea", { index: Number(a.dataset.index) });
+    } else if (a.dataset.act === "privacy-chat-check") {
+      check = "checking";
+      chatStatus();
+      B.call("privacy.checkChatNpu").then(function (r) {
+        check = r.status === "test" ? "" : r.status;
+        chatStatus();
+      }, function () { check = "unavailable"; chatStatus(); });
+    } else if (a.dataset.act === "privacy-open-logs") {
       B.call("privacy.openLogs").catch(function (err) { failed(err, "web.open_failed"); });
     } else if (a.dataset.act === "privacy-delete-logs") {
       U.confirm(t("privacy.delete_logs"), t("privacy.delete_confirm"), { danger: true, ok: t("privacy.delete_logs") }).then(function (yes) {
@@ -74,6 +136,9 @@
 
   // Settings search (search.js): one entry per row, `id` = the row's anchor (U.row({anchor})).
   var search = [
+    { id: "chat-ocr", title: CHAT, desc: "privacy.chat_what", path: CHAT, keywords: "聊天 上下文 识别 聊天記錄 微信 QQ Intel NPU OCR chat context" },
+    { id: "chat-areas", title: "privacy.chat_regions", desc: "privacy.chat_scope", options: ["privacy.chat_pick", "privacy.chat_remove"], keywords: "框选 区域 窗口 授权 chat area" },
+    { id: "chat-check", title: "privacy.chat_hardware", desc: "privacy.chat_probe", options: ["privacy.chat_check"], keywords: "Intel NPU 驱动 OpenVINO OCR" },
     { id: "experience", title: "privacy.experience", desc: "privacy.what", path: "privacy.experience_program", keywords: "体验改进 统计 隐私 telemetry" },
     { id: "collect-input", title: "privacy.collect_input", desc: "privacy.input_what", path: "privacy.collect_input", keywords: "收集 输入 记录 隐私" },
     { id: "profile-stats", title: "profile.enabled", desc: "privacy.profile_what", path: "profile.enabled", options: ["privacy.clear_profile"], keywords: "个人主页 统计 打字数 清除 profile" },

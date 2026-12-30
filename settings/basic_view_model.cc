@@ -38,6 +38,7 @@ auto bool_member(ConfigT& config, const std::string& path) -> decltype(&config.a
     if (path == "advanced.v_mode") return &config.advanced.v_mode;
     if (path == "punctuation.auto_pair") return &config.punctuation_auto_pair;
     if (path == "privacy.experience_program") return &config.experience_program;
+    if (path == "privacy.chat_ocr") return &config.chat_ocr;
     if (path == "profile.enabled") return &config.profile.enabled;
     if (path == "update.notify") return &config.update_notify;
     if (path == "voice.text_in_box") return &config.voice_text_in_box;
@@ -118,6 +119,7 @@ const std::vector<std::string>& paths() {
         "engine.fuzzy_presets",    "ascii_composer.shift_action", "ascii_composer.caps_action",
         "profile.enabled",         "diagnostics.trace_mode",     "shortcuts.select_second_third",
         "voice.text_in_box",       "voice.own_voice",            "plugins.in_private_boxes",
+        "privacy.chat_ocr",
     };
     return list;
 }

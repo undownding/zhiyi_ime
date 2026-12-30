@@ -32,6 +32,9 @@
 #include <cxxime/utf8_path.h>
 
 #include "aux_code_data.h"
+#include "chat_area_picker.h"
+#include "chat_ocr/module.h"
+#include "chat_ocr/window.h"
 #include "dev_hooks.h"
 
 namespace cxxime {
@@ -273,6 +276,29 @@ public:
     bool memory_request(const std::string& request, std::string* answer) override { return send_memory_request(request, answer); }
 
     bool delete_logs() override { return ExperienceLog::delete_all_logs(); }
+
+    ChatPick choose_chat_area(void* window, std::vector<Config::ChatArea>& areas) override {
+        Config::ChatArea area;
+        const auto result = pick_chat_area(window, area);
+        if (result != ChatPick::kPicked) return result;
+        for (auto& old : areas) {
+            if (!chat::same_app(old, area)) continue;
+            old = std::move(area);
+            return result;
+        }
+        if (areas.size() >= Config::kMaxChatAreas) return ChatPick::kFull;
+        areas.push_back(std::move(area));
+        return result;
+    }
+
+    ChatNpu check_chat_npu() override {
+        chat::Module module;  // loads both networks with blank inputs, no capture
+        switch (module.open()) {
+        case chat::Module::Status::kReady: return ChatNpu::kReady;
+        case chat::Module::Status::kMissing: return ChatNpu::kMissing;
+        default: return ChatNpu::kUnavailable;
+        }
+    }
 
     bool clear_profile_stats() override {
         // zhiyi-server writes the file from its memory: it must forget the counts itself.

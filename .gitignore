@@ -49,6 +49,7 @@ Desktop.ini
 # ---- 知意输入法 ----
 # ONNX Runtime binaries: python scripts/fetch_onnxruntime.py
 third_party/onnxruntime/
+third_party/openvino/
 # Model files (see README): python scripts/fetch_model.py
 models/
 *.log

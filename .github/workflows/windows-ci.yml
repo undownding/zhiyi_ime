@@ -37,13 +37,16 @@ jobs:
           python-version: "3.13"
 
       # ONNX Runtime + DirectML and the WebView2 SDK (zhiyi-settings), at scripts/deps.lock.json's hashes.
-      - name: Fetch ONNX Runtime and the WebView2 SDK
+      - name: Fetch ONNX Runtime, chat OCR and the WebView2 SDK
         shell: pwsh
-        run: python scripts/fetch_deps.py --group runtime --group webview2
+        run: python scripts/fetch_deps.py --group runtime --group webview2 --group chat-ocr
 
       - name: Build
         shell: cmd
         run: build.bat
+
+      - name: Test chat OCR filters and privacy gates (no NPU required)
+        run: ctest --test-dir build -C Release -R "^chat-ocr$" --no-tests=error --output-on-failure
 
   # The dictionary pipeline needs only two small tools (topn_builder and zhiyi-scheme), not the
   # whole build.

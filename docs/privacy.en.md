@@ -15,6 +15,7 @@ Zhiyi runs on your computer and needs no account. This page lists what it reads,
 | Settings, lexicon, words you picked (self-learning) | on | user data folder |
 | Profile statistics (numbers only) | on | user data folder |
 | The text before the caret, for models on this computer | on | in memory only |
+| Chat images and recognized text | **off** | in memory for the current word only |
 | Problem log (failures such as settings not saved) | on | `logs` folder |
 | User experience improvement program, tiers 1 and 2 | **off** | `logs` folder |
 | Diagnostic log | **off** | `logs` folder |
@@ -30,6 +31,28 @@ folder.
 Uninstalling with "Delete my settings and dictionary data" ticked deletes all of Zhiyi's data in both folders, including the records above, your voice
 sample, the voice models and what plugins saved, and the diagnostic logs of Store programs. It tells you where something could not be deleted.
 Without it, only the word-choice model's cache, the translation model and the advanced model are deleted; your notes stay.
+
+## Chat context
+
+This feature is off by default. In **Settings > Privacy**, use **Test NPU** to check both OCR models with a blank image.
+Open a chat, choose **Select chat area**, then drag over recent messages. Press Esc to cancel. Check the application path,
+turn on **Read chat messages with Intel NPU**, and select **Apply**. Use the built-in word ranking model with a nonzero
+context length. Remove an area or turn the feature off and apply to stop reading it.
+
+The local settings store the switch, executable path, window class and relative coordinates. **All windows matching that
+path and class share the selection**, including other conversations. Avoid browsers, contact lists and sensitive content.
+Reselect the area after layout changes.
+
+- At the start of a Chinese word, the TSF input module checks the input box. Passwords, PINs, fields marked private and
+  failed checks are skipped. An app can fail to mark sensitive content. The server verifies the foreground window, focus
+  and actual input process.
+- Windows supplies a single frame of the approved window and may show a capture border. Only the area cropped in graphics
+  memory goes through text detection and recognition on the Intel NPU. No desktop capture is used. On failure or timeout,
+  or when the window changes, typing continues without the result.
+- Images are released after use. Recognized text is only available to the built-in word ranking model for this composition,
+  for up to ten seconds. It is never written to files, logs, memory notes, learning records or the improvement program.
+  No plugin, custom model or online service receives that text.
+- Words you actually commit and the text in the input box still follow their respective settings.
 
 ## User experience improvement program
 
@@ -379,9 +402,9 @@ typed**; also imported schemes, the skins you installed, the Profile statistics,
 notes and, if you recorded a voice sample, **that recording of your voice**. The file is not encrypted: keep it safe. It is written only to the folder you choose and is never uploaded.
 Model plugins and the data they saved are not in it, because they may hold keys: import and confirm them again on a new computer.
 
-The four switches of the Privacy page (the two of the improvement program, the typing statistics and the diagnostic log) are not in it:
-an import does not change this computer's choices, not with a backup of an older version either. A new computer has the defaults: the
-typing statistics on, the other three off. The settings of the Playground page are in it, with the main switch of "Let AI change
+The backup excludes the Privacy switches (the improvement program, typing statistics, diagnostic log and chat context) and selected chat areas.
+An import does not change this computer's choices, not with a backup of an older version either. A new computer has the defaults: the
+typing statistics on, the others off. The settings of the Playground page are in it, with the main switch of "Let AI change
 settings" and the choice for "Automatic notes": after an import they are as on the computer the backup came from. Turn off what you do
 not want. While the advanced model is not downloaded on this computer, the functions that use it do nothing; once it is, they work as set.
 

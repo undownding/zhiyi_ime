@@ -54,6 +54,15 @@ bool plugin_chosen(const Config& config, ModelScenario scenario) {
     return config.plugins.enable && valid_plugin_id_syntax(plugin_id(config, scenario));
 }
 
+bool chat_ocr_enabled(const Config& config) {
+    if (!config.chat_ocr || config.chat_areas.empty() || !config.laya.rank || config.laya.context_chars <= 0 ||
+        plugin_chosen(config, ModelScenario::kRank)) return false;
+    static const Config::LayaConfig defaults;
+    return config.laya.model_dir == defaults.model_dir && config.laya.onnx == defaults.onnx &&
+           (config.laya.ngram.empty() || config.laya.ngram == defaults.ngram) &&
+           (config.laya.ngram_hant.empty() || config.laya.ngram_hant == defaults.ngram_hant);
+}
+
 bool translate_plugin_chosen(const Config& config) {
     return config.plugins.enable && valid_plugin_id_syntax(config.plugins.translate);
 }

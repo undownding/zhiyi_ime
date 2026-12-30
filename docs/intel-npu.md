@@ -6,7 +6,7 @@
 
 ## 准备可选推理包
 
-需要使用这版代码构建的 64 位服务端、与驱动兼容的 Intel NPU，以及 [依赖清单](../scripts/deps.lock.json)中的 zhen-feather-1225。普通构建和安装包不带 OpenVINO。只在准备文件和执行 Python 测试时需要 Python。使用输入法时不运行 Python，也不联网下载模型。
+需要使用这版代码构建的 64 位服务端、与驱动兼容的 Intel NPU，以及 [依赖清单](../scripts/deps.lock.json)中的 zhen-feather-1225。安装包中的 OpenVINO 组件供聊天识别使用，Feather 编码器的推理包需单独准备。只在准备文件和执行 Python 测试时需要 Python。使用输入法时不运行 Python，也不联网下载模型。
 
 在源码根目录的 PowerShell 中执行。下例使用 64 位 Python 3.12 和 [开发说明](development.md)中的 MSVC、Ninja 环境。
 

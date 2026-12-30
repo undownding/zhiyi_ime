@@ -317,7 +317,14 @@ void IpcServer::worker_loop() {
                 if (malformed) {
                     OutputDebugStringA("[ZhiyiIME] ipc: SET_CONTEXT head fields out of range, head dropped\n");
                 }
-                ctx->response = handler_ex_(ctx->request, head, &ctx->view);
+                ULONG peer_pid = 0;
+                if (ctx->request.command == IPCCommand::PROCESS_KEY &&
+                    (ctx->request.key_flags & kKeyChatBoxChecked) &&
+                    std::find(ctx->session_ids.begin(), ctx->session_ids.end(), ctx->request.session_id) !=
+                        ctx->session_ids.end()) {
+                    if (!GetNamedPipeClientProcessId(ctx->pipe, &peer_pid)) peer_pid = 0;
+                }
+                ctx->response = handler_ex_(ctx->request, head, &ctx->view, peer_pid);
             } else if (handler_) {
                 ctx->response = handler_(ctx->request);
             } else {

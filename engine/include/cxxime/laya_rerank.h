@@ -126,6 +126,8 @@ struct LayaApplyOptions {
     SecondScores second_scores;
     // When given, receives the text before the caret the model read, if it scored the candidates.
     std::string* context_read = nullptr;
+    // Optional screen text. Kept separate so it never reaches context_read or the tools' capture hook.
+    std::string chat_prefix;
 };
 
 struct LayaRerankStats {

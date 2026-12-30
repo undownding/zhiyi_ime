@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Zhiyi IME Contributors. GPL-3.0-only.
 #include "tokenizer.h"
+#include "input_cache.h"
 
 #include <windows.h>
 
@@ -336,7 +337,7 @@ void BpeTokenizer::encode_segment(const std::string& segment, std::vector<int64_
 
 void BpeTokenizer::bpe_piece(const std::string& piece, std::vector<int64_t>& out) const {
   if (piece.empty()) return;
-  {
+  if (InputCacheScope::allowed()) {
     std::lock_guard<std::mutex> lk(cache_mu_);
     auto it = cache_.find(piece);
     if (it != cache_.end()) {
@@ -378,6 +379,7 @@ void BpeTokenizer::bpe_piece(const std::string& piece, std::vector<int64_t>& out
     sym.erase(sym.begin() + static_cast<long>(best_pos) + 1);
   }
   out.insert(out.end(), sym.begin(), sym.end());
+  if (!InputCacheScope::allowed()) return;
   std::lock_guard<std::mutex> lk(cache_mu_);
   if (cache_.size() > 50000) cache_.clear();
   cache_.emplace(piece, std::move(sym));
@@ -385,7 +387,7 @@ void BpeTokenizer::bpe_piece(const std::string& piece, std::vector<int64_t>& out
 
 void BpeTokenizer::unigram_piece(const std::string& piece, std::vector<int64_t>& out) const {
   if (piece.empty()) return;
-  {
+  if (InputCacheScope::allowed()) {
     std::lock_guard<std::mutex> lk(cache_mu_);
     auto it = cache_.find(piece);
     if (it != cache_.end()) {
@@ -465,6 +467,7 @@ void BpeTokenizer::unigram_piece(const std::string& piece, std::vector<int64_t>&
     for (size_t i = s; i < e; ++i) sym.push_back(hdr_->byte_ids[static_cast<unsigned char>(piece[i])]);
   }
   out.insert(out.end(), sym.begin(), sym.end());
+  if (!InputCacheScope::allowed()) return;
   std::lock_guard<std::mutex> lk(cache_mu_);
   if (cache_.size() > 50000) cache_.clear();
   cache_.emplace(piece, std::move(sym));

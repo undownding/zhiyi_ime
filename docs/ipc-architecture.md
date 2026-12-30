@@ -35,12 +35,14 @@
 | 控制 | `CCFG` | 按消息类型，多为 JSON；带配置的代号（服务端纪元 + 修订号） | 64 KB |
 | 界面 | `CXIU` | 界面快照和界面命令 | 64 KB |
 
-输入管道的定义在 `shared/include/cxxime/ipc_protocol.h`。两个不容易看出来的约定：
+输入管道的定义在 `shared/include/cxxime/ipc_protocol.h`。几个不容易看出来的约定如下。
 
 - `START_SESSION` 的回复用 `highlighted` 字段返回会话编号。
 - `SET_CONTEXT` 可以在结构体后面再带一段更早的上文，最多 4096 字节（`context_wire.h`）。
 - 回复也可以在 `IPCResponse` 后面再带一段：混输的那一行和展开的候选（`view_wire.h`），长度在 `view_bytes`。见下面的
   [候选框由程序自己画时](#候选框由程序自己画时)。
+- 聊天上下文用 `PROCESS_KEY.key_flags` 的第 1 位 `kKeyChatBoxChecked`。TSF 仅在已启用、准备开始一个中文词且这次输入框检查成功并确认非私密时置位。旧客户端、重放和传统 IMM 模块不置位。这个标记与允许记录按键无关。
+  服务端核对会话所属连接，用 `GetNamedPipeClientProcessId` 取得实际进程，再核对前台窗口、焦点和选区授权。窗口路径和选区不在广播配置里，图像和 OCR 文字都不走管道。
 
 ### 改协议的规则
 
@@ -123,7 +125,7 @@ TSF 模块等回复的时间由 `advanced.server_reply_timeout_ms` 决定（默�
 - TSF 模块只发最新的快照。发不过来时，同一会话的旧快照被新的替换。
 - 快照带修订号，服务端发回的命令也带着它。候选已经换了一页时，针对旧页的点选不起作用。
 - 服务端给每个连接最多排 64 条命令。
-- 后台算完长句、联想时，服务端发 `kRefreshCandidates`，TSF 模块再经输入管道用 `REFRESH_CANDIDATES` 取新的一页。
+- 后台算完长句、联想或识别出本次输入的聊天文字时，服务端发 `kRefreshCandidates`，TSF 模块再经输入管道用 `REFRESH_CANDIDATES` 取新的一页。
   页面只在模块来取时才变，所以屏幕上看到的和按空格上屏的总是一致。
 
 ## 排查
